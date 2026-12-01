@@ -1,0 +1,11 @@
+#!/bin/sh
+# Точка входа AppImage. ffmpeg/ffplay/ffprobe (статические) лежат в usr/bin и берутся первыми.
+# Плагины LADSPA/LV2 остаются внешними: программа ищет их в обычных папках системы и пользователя
+# (~/.ladspa, ~/.lv2, /usr/lib/ladspa, /usr/lib/lv2 …), либо в LADSPA_PATH / LV2_PATH.
+APPDIR="$(dirname "$(readlink -f "$0")")"
+export APPDIR
+export PATH="$APPDIR/usr/bin:$PATH"
+export LD_LIBRARY_PATH="$APPDIR/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+unset PYTHONHOME PYTHONPATH
+# Данные пользователя (настройки, пресеты, записи) — вне образа: ~/.local/share/ffmpeg-filter-lab (см. FFMPEG_LAB_HOME)
+exec "$APPDIR/python/bin/python3" "$APPDIR/app/ffmpeg_filter_lab_qt.py" "$@"

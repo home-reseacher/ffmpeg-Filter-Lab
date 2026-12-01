@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=ffmpeg Filter Lab
+GenericName=Audio filter lab
+Comment=Learn and tune ffmpeg audio filters by ear
+Comment[ru]=Подбор и изучение аудиофильтров ffmpeg на слух
+Exec=ffmpeg-filter-lab %f
+Icon=ffmpeg-filter-lab
+Terminal=false
+Categories=AudioVideo;Audio;AudioVideoEditing;
+MimeType=audio/mpeg;audio/x-wav;audio/flac;audio/ogg;audio/x-vorbis+ogg;audio/mp4;audio/aac;audio/x-opus+ogg;
+Keywords=ffmpeg;audio;filter;podcast;equalizer;compressor;

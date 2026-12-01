@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>@APP_ID@</id>
+  <name>ffmpeg Filter Lab</name>
+  <summary>Learn and tune ffmpeg audio filters by ear</summary>
+  <summary xml:lang="ru">Подбор и изучение аудиофильтров ffmpeg на слух</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <!-- TODO: укажите лицензию программы (например MIT, GPL-3.0-or-later) -->
+  <project_license>LicenseRef-proprietary</project_license>
+  <description>
+    <p>A helper and teacher for beginners in audio production, podcasters and audio bloggers: pick audio filters, listen to the result at once, compare spectrograms, record your own voice with one button and copy the ready ffmpeg command.</p>
+    <p xml:lang="ru">Помощник и «учитель» для начинающих звукорежиссёров, подкастеров и аудиоблогеров: подбор аудиофильтров с мгновенным прослушиванием, графики спектра, запись своего голоса одной кнопкой и готовая команда ffmpeg.</p>
+  </description>
+  <launchable type="desktop-id">@APP_ID@.desktop</launchable>
+  <categories><category>AudioVideo</category><category>Audio</category></categories>
+  <content_rating type="oars-1.1"/>
+  <releases><release version="1.0.0" date="2026-11-29"/></releases>
+</component>

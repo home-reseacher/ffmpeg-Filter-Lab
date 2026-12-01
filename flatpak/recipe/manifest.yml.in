@@ -1,0 +1,64 @@
+# Манифест Flatpak. @…@ подставляет build.sh. PySide6 приходит из io.qt.PySide.BaseApp (через pip не ставится).
+app-id: @APP_ID@
+runtime: org.kde.Platform
+runtime-version: '@RUNTIME_VERSION@'
+sdk: org.kde.Sdk
+base: io.qt.PySide.BaseApp          #BASEAPP
+base-version: '@RUNTIME_VERSION@'   #BASEAPP
+command: ffmpeg-filter-lab
+finish-args:
+  - --share=ipc
+  - --socket=x11
+  - --socket=wayland
+  - --socket=pulseaudio        # воспроизведение (ffplay) и запись с микрофона
+  - --device=dri
+  # Внешние плагины LADSPA/LV2 (только чтение): системные — через host-os, домашние — отдельно
+  - --filesystem=host-os:ro
+  - --filesystem=~/.ladspa:ro
+  - --filesystem=~/.lv2:ro
+  # Аудиофайлы выбираются через системное окно (портал). Папку «Музыка» можно открыть: --filesystem=xdg-music:ro
+cleanup:
+  - '*.a'
+modules:
+  - name: pyside6-pip                  #PIP
+    buildsystem: simple                #PIP
+    build-options:                     #PIP
+      build-args: [--share=network]    #PIP
+    build-commands:                    #PIP
+      - pip3 install --no-cache-dir --prefix=/app PySide6-Essentials==@PYSIDE_VERSION@ shiboken6==@PYSIDE_VERSION@   #PIP
+  - name: ffmpeg-bundled
+    buildsystem: simple
+    no-debuginfo: true
+    strip: false               # готовые бинарники не «чистим»
+    build-commands:
+      - install -Dm755 ffmpeg  /app/bin/ffmpeg
+      - install -Dm755 ffplay  /app/bin/ffplay
+      - install -Dm755 ffprobe /app/bin/ffprobe
+      # библиотеки ffmpeg копируем ТОЛЬКО если их нет в среде выполнения (иначе старая копия libgcc_s и т. п. затеняет системную и ломает Qt)
+      - |
+        if [ -d lib ]; then
+          mkdir -p /app/lib
+          for f in lib/*; do
+            b=$(basename "$f")
+            if [ ! -e "/usr/lib/x86_64-linux-gnu/$b" ] && [ ! -e "/usr/lib64/$b" ] && [ ! -e "/usr/lib/$b" ]; then cp -a "$f" /app/lib/; fi
+          done
+        fi
+      - if [ -d licenses ]; then mkdir -p /app/share/licenses/ffmpeg && cp -a licenses/. /app/share/licenses/ffmpeg/; fi
+    sources:
+      - type: dir
+        path: stage/ffmpeg
+  - name: ffmpeg-filter-lab
+    buildsystem: simple
+    build-commands:
+      # страховка: любая старая libgcc_s в /app/lib (откуда бы ни пришла) затеняет системную и ломает Qt — убираем, в среде выполнения есть своя
+      - rm -f /app/lib/libgcc_s.so.1
+      - install -d /app/share/ffmpeg-filter-lab
+      - install -m644 ffmpeg_filter_lab*.py ffmpeg_filter_lab.lang.json /app/share/ffmpeg-filter-lab/
+      - if [ -f preset_pack.json ]; then install -m644 preset_pack.json /app/share/ffmpeg-filter-lab/; fi
+      - install -Dm755 launcher.sh /app/bin/ffmpeg-filter-lab
+      - install -Dm644 app.desktop /app/share/applications/@APP_ID@.desktop
+      - install -Dm644 app.metainfo.xml /app/share/metainfo/@APP_ID@.metainfo.xml
+      - install -Dm644 app.png /app/share/icons/hicolor/256x256/apps/@APP_ID@.png
+    sources:
+      - type: dir
+        path: stage/app

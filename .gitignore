@@ -1,0 +1,28 @@
+# Двоичные файлы и результаты сборки — в репозиторий не кладём (ffmpeg, Python, appimagetool и пр. вы подбираете сами по версии)
+appimage/input/*/*
+!appimage/input/*/.gitkeep
+appimage/output/*
+!appimage/output/.gitkeep
+appimage/work/
+flatpak/input/*/*
+!flatpak/input/*/.gitkeep
+flatpak/output/*
+!flatpak/output/.gitkeep
+flatpak/work/
+flatpak/flatpak-root/
+# личные данные приложения
+recordings/
+settings/
+filters/
+templates/
+icons/
+*.bak
+*.log
+# служебное
+__pycache__/
+*.pyc
+.venv/
+# закрытые ключи и готовые наборы под конкретного покупателя
+*.key
+private.key
+preset_pack.json
