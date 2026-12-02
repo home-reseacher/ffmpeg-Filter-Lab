@@ -2,3 +2,12 @@
 # Формат: sha256sum, т. е.  "<64 hex>  <имя файла>"  по одной строке на файл. Строки с # игнорируются.
 # Сюда обязательно должны попасть ВСЕ файлы релиза: сборка отказывается работать с файлом, которого здесь нет.
 # Как получить:  cd папка-с-файлами && sha256sum * > sums.txt  — и вставьте строки сюда.
+8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903  LICENSE.txt
+e8c1169c4af66c3184d7ee110713d4be04befe671fa358e2c1591ee840553b03  appimagetool-x86_64.AppImage
+6774c7f49ee21c1723f7ac91961a5bf9f3ee3ae6e4d82ff58bd358958b546461  cpython-3.12.16+20261124-x86_64-unknown-linux-gnu-install_only.tar.gz
+d6839ca391abb4e2da3b524e3b730bacebf43877e0b0e420d928ab4014a68961  ffmpeg
+bb497d99ba9103ad74ede5c4143ec85c8baf36aee63047095acd5205f29f53c6  ffmpeg-9.0.3.tar.bz2
+cae65892f9438eb0c0ddb04d76d9014f9431b2a9a0efe7f42d16401ad9be52ae  ffmpeg-9.0.3.tar.bz2.asc
+f1b3c9730d88ba0641450988c378a1abca21574c9f252e2c1e4878de8f3cac5d  ffmpeg-9.0.3.tar.bz2.pq.asc
+d91b8848369aa87a8c507dc369f2b0ed198548bc3961a31007fa9da4618e105b  ffplay
+87e908ed4cfcf64259ffc316f161eed09d149d18d4e8aef9e24e0211edf0bc2a  ffprobe
