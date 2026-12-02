@@ -1,0 +1,82 @@
+# Проверка при каждом push и pull request. Ничего не собирает и не скачивает двоичных файлов программы:
+# только синтаксис, файл переводов, скрипты сборки, манифест Flatpak и тесты.
+name: check
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.13"]
+    steps:
+      - uses: actions/checkout@v4.2.2
+
+      - uses: actions/setup-python@v5.3.0
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: Синтаксис Python
+        run: python -m compileall -q src tools tests
+
+      - name: Файл переводов
+        env:
+          FFMPEG_LAB_HOME: ${{ runner.temp }}/lab-home
+        run: python src/ffmpeg_filter_lab.py --lang-check
+
+      - name: Синтаксис скриптов сборки
+        run: |
+          for f in appimage/build.sh appimage/config.sh appimage/recipe/AppRun \
+                   flatpak/build.sh flatpak/config.sh flatpak/recipe/launcher.sh flatpak/recipe/run-flatpak.sh; do
+            echo "bash -n $f"; bash -n "$f"
+          done
+
+      - name: Манифест Flatpak (оба режима PySide)
+        run: |
+          python -m pip install --disable-pip-version-check pyyaml==6.0.2
+          python - <<'PY'
+          import re, subprocess, yaml
+          tpl = open('flatpak/recipe/manifest.yml.in', encoding='utf-8').read()
+          for pip_version in ('', '6.10.2'):
+              if pip_version:
+                  text = re.sub(r'.*#BASEAPP$\n?', '', tpl, flags=re.M)
+                  text = re.sub(r' *#PIP$', '', text, flags=re.M)
+              else:
+                  text = re.sub(r'.*#PIP$\n?', '', tpl, flags=re.M)
+                  text = re.sub(r' *#BASEAPP$', '', text, flags=re.M)
+              text = text.replace('@APP_ID@', 'x.y.Z').replace('@RUNTIME_VERSION@', '6.10').replace('@PYSIDE_VERSION@', pip_version)
+              data = yaml.safe_load(text)
+              print(pip_version or 'baseapp', [m['name'] for m in data['modules']])
+          PY
+
+      - name: Подстановка редакции при сборке
+        run: |
+          for EDITION in basic extended expert expert_plus; do
+            cp src/ffmpeg_filter_lab_edition.py "$RUNNER_TEMP/e.py"
+            sed -i -E "s/^BUILD_EDITION = .*/BUILD_EDITION = \"$EDITION\"/" "$RUNNER_TEMP/e.py"
+            grep -q "^BUILD_EDITION = \"$EDITION\"$" "$RUNNER_TEMP/e.py"
+            echo "ok: $EDITION"
+          done
+
+      - name: Тесты редакций
+        run: python -m unittest -v tests.test_editions
+
+  parse:
+    # Разбор шаблонов проверяется на реальном ffmpeg из дистрибутива (нужен только как источник списка фильтров, в пакеты не попадает)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - uses: actions/setup-python@v5.3.0
+        with:
+          python-version: "3.13"
+      - name: ffmpeg для тестов
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - name: Тесты разбора шаблонов
+        run: python -m unittest -v tests.test_graph_parse
