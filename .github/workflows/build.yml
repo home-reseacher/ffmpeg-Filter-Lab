@@ -1,0 +1,130 @@
+# Сборка пакетов AppImage и Flatpak. Запускается вручную: вкладка Actions -> build-packages -> Run workflow.
+# Входные данные (ffmpeg, Python, appimagetool, wheel-файлы) берутся из релиза этого же репозитория (по умолчанию build-inputs)
+# и проверяются по ci/inputs.sha256: ничего не скачивается «последним» и без проверки.
+name: build-packages
+
+on:
+  workflow_dispatch:
+    inputs:
+      edition:
+        description: Редакция
+        type: choice
+        options: [all, basic, extended, expert, expert_plus]
+        default: all
+      inputs_tag:
+        description: Тег релиза с входными данными
+        type: string
+        default: build-inputs
+      flatpak:
+        description: Собирать также Flatpak
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    outputs:
+      editions: ${{ steps.m.outputs.editions }}
+    steps:
+      - id: m
+        env:
+          EDITION: ${{ inputs.edition }}
+        run: |
+          if [ "$EDITION" = all ]; then
+            echo 'editions=["basic","extended","expert","expert_plus"]' >> "$GITHUB_OUTPUT"
+          else
+            echo "editions=[\"$EDITION\"]" >> "$GITHUB_OUTPUT"
+          fi
+
+  appimage:
+    needs: prepare
+    runs-on: ubuntu-22.04              # старее — совместимее по glibc с чужими дистрибутивами
+    strategy:
+      fail-fast: false
+      matrix:
+        edition: ${{ fromJSON(needs.prepare.outputs.editions) }}
+    steps:
+      - uses: actions/checkout@v4.2.2
+
+      - name: Системные библиотеки (их копирует в образ скрипт сборки)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libxcb-cursor0 libxcb-xinerama0
+
+      - name: Входные данные из релиза и проверка контрольных сумм
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.inputs_tag }}
+        run: |
+          grep -v '^#' ci/inputs.sha256 | grep -v '^[[:space:]]*$' > "$RUNNER_TEMP/sums.txt" || true
+          [ -s "$RUNNER_TEMP/sums.txt" ] || { echo "ci/inputs.sha256 пуст: впишите контрольные суммы файлов релиза"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/dl"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/dl"
+          cd "$RUNNER_TEMP/dl"
+          for f in *; do grep -q "  $f\$" "$RUNNER_TEMP/sums.txt" || { echo "файл $f не указан в ci/inputs.sha256"; exit 1; }; done
+          sha256sum -c --strict "$RUNNER_TEMP/sums.txt"
+
+      - name: Подготовка папок
+        run: |
+          ci/stage_inputs.sh "$RUNNER_TEMP/dl" appimage/input appimage
+          cp src/*.py src/*.json appimage/input/app/
+          cp ci/appimage.config.sh appimage/config.sh
+          sed -i -E 's/^EDITION=.*/EDITION="${{ matrix.edition }}"/' appimage/config.sh
+
+      - name: Сборка
+        working-directory: appimage
+        run: ./build.sh
+
+      - uses: actions/upload-artifact@v4.4.3
+        with:
+          name: appimage-${{ matrix.edition }}
+          path: appimage/output/*
+          if-no-files-found: error
+
+  flatpak:
+    if: ${{ inputs.flatpak }}
+    needs: prepare
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        edition: ${{ fromJSON(needs.prepare.outputs.editions) }}
+    steps:
+      - uses: actions/checkout@v4.2.2
+
+      - name: flatpak и flatpak-builder
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends flatpak flatpak-builder
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+
+      - name: Входные данные из релиза и проверка контрольных сумм
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.inputs_tag }}
+        run: |
+          grep -v '^#' ci/inputs.sha256 | grep -v '^[[:space:]]*$' > "$RUNNER_TEMP/sums.txt" || true
+          [ -s "$RUNNER_TEMP/sums.txt" ] || { echo "ci/inputs.sha256 пуст: впишите контрольные суммы файлов релиза"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/dl"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/dl"
+          cd "$RUNNER_TEMP/dl"
+          for f in *; do grep -q "  $f\$" "$RUNNER_TEMP/sums.txt" || { echo "файл $f не указан в ci/inputs.sha256"; exit 1; }; done
+          sha256sum -c --strict "$RUNNER_TEMP/sums.txt"
+
+      - name: Подготовка папок
+        run: |
+          ci/stage_inputs.sh "$RUNNER_TEMP/dl" flatpak/input flatpak
+          cp src/*.py src/*.json flatpak/input/app/
+          cp ci/flatpak.config.sh flatpak/config.sh
+          sed -i -E 's/^EDITION=.*/EDITION="${{ matrix.edition }}"/' flatpak/config.sh
+
+      - name: Сборка
+        working-directory: flatpak
+        run: ./build.sh
+
+      - uses: actions/upload-artifact@v4.4.3
+        with:
+          name: flatpak-${{ matrix.edition }}
+          path: flatpak/output/*
+          if-no-files-found: error
