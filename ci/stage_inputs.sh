@@ -6,7 +6,7 @@
 #   cpython-*-install_only*.tar.gz           -> python/            (только appimage)
 #   appimagetool*.AppImage                   -> tools/             (только appimage)
 #   PySide6*.whl, shiboken6*.whl             -> wheels/            (только appimage, необязательно)
-#   src-*                                    -> не используется (исходники ffmpeg для соблюдения GPL лежат в релизе рядом)
+#   src-*, ffmpeg-*.tar.*, ffmpeg-*.zip      -> не используются (исходники ffmpeg для соблюдения GPL лежат в релизе рядом)
 # Любой другой файл — ошибка: в сборку попадает только то, что названо и проверено по контрольным суммам.
 set -euo pipefail
 SRC="${1:?папка с файлами}"; IN="${2:?папка input}"; KIND="${3:?appimage|flatpak}"
@@ -20,7 +20,7 @@ for f in "$SRC"/*; do
     case "$b" in
         ffmpeg|ffplay|ffprobe) install -m755 "$f" "$IN/ffmpeg/$b";;
         LICENSE*|COPYING*)     install -m644 "$f" "$IN/ffmpeg/$b";;
-        src-*)                 ;;
+        src-*|ffmpeg-*.tar.*|ffmpeg-*.zip) ;;      # исходники ffmpeg (для GPL): лежат в релизе, в сборку не идут
         cpython-*-install_only*.tar.gz) [ "$KIND" = appimage ] && install -m644 "$f" "$IN/python/$b" || true;;
         appimagetool*.AppImage) [ "$KIND" = appimage ] && install -m755 "$f" "$IN/tools/$b" || true;;
         PySide6*.whl|shiboken6*.whl) [ "$KIND" = appimage ] && install -m644 "$f" "$IN/wheels/$b" || true;;

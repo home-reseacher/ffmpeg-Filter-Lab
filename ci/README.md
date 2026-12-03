@@ -12,7 +12,7 @@ Workflow `build-packages` (вкладка **Actions** → *build-packages* → *
    - `cpython-3.12.*-x86_64-unknown-linux-gnu-install_only*.tar.gz` (python-build-standalone) — для AppImage;
    - `appimagetool-x86_64.AppImage` — для AppImage;
    - по желанию `PySide6_Essentials-….whl` и `shiboken6-….whl` (иначе PySide6 версии из `ci/appimage.config.sh` скачает pip);
-   - **исходники этой сборки ffmpeg** (архив с кодом и скриптами сборки) под именем `src-ffmpeg-n9.0.tar.xz` — они в сборку не идут,
+   - **исходники этой сборки ffmpeg** (архив с кодом и скриптами сборки) под именем `src-…` или `ffmpeg-….tar.*` (например, `ffmpeg-9.0.3.tar.bz2`) — они в сборку не идут,
      но лежат в релизе рядом: для GPL вы обязаны дать получателю исходники той версии, что распространяете.
 2. Создайте релиз с тегом **`build-inputs`** (Releases → Draft a new release → тег `build-inputs`) и загрузите туда эти файлы.
    (Через `gh`: `gh release create build-inputs ./файлы/* --title build-inputs --notes "входные данные для сборки"`.)
