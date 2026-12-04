@@ -2723,7 +2723,7 @@ class MainWindow(QMainWindow):
 
     def _mic_refresh(self):
         """Список источников (заново при каждом открытии списка); выбранный запоминается в настройках."""
-        src = core.mic_sources()
+        src = core.mic_sources(self.ff)
         cur = CFG.get('mic_source', '')
         self.mic_cmb.blockSignals(True)
         self.mic_cmb.clear()

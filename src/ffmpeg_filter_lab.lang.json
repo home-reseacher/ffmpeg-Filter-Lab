@@ -5776,6 +5776,14 @@
    "de": "  |  Vorlage:",
    "es": "  |  Plantilla:",
    "fr": "  |  Modèle :"
+  },
+  "mic.no_device": {
+   "ru": "Не найден звуковой вход. Проверьте, что микрофон подключён и разрешён в настройках конфиденциальности системы.",
+   "en": "No audio input found. Check that a microphone is connected and allowed in the system privacy settings.",
+   "uk": "Не знайдено звуковий вхід. Перевірте, що мікрофон підключено й дозволено в налаштуваннях конфіденційності системи.",
+   "de": "Kein Audioeingang gefunden. Prüfen Sie, ob ein Mikrofon angeschlossen und in den Datenschutzeinstellungen erlaubt ist.",
+   "es": "No se encontró ninguna entrada de audio. Compruebe que hay un micrófono conectado y permitido en los ajustes de privacidad.",
+   "fr": "Aucune entrée audio trouvée. Vérifiez qu’un micro est branché et autorisé dans les réglages de confidentialité."
   }
  }
 }
