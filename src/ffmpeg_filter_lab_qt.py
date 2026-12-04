@@ -347,6 +347,13 @@ class NudgeEdit(QLineEdit):
         super().keyPressEvent(e)
 
 
+class NoWheelCombo(QComboBox):
+    """Список без смены значения колёсиком мыши: колесо прокручивает окно параметров, а не меняет параметр."""
+
+    def wheelEvent(self, e):
+        e.ignore()
+
+
 class LabSlider(QSlider):
     """Ползунок 0…1000 с клавишами как в версии на Tk: ←/↓ и →/↑ — шаг, Shift или PgUp/PgDn — крупный шаг, Home/End."""
 
@@ -355,6 +362,9 @@ class LabSlider(QSlider):
         self.step, self.home, self.end = step, home, end
         self.setRange(0, 1000)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)         # щелчок выбирает ползунок
+
+    def wheelEvent(self, e):
+        e.ignore()                                              # колесо прокручивает окно, значение не меняет
 
     def keyPressEvent(self, e):
         k, shift = e.key(), bool(e.modifiers() & Qt.KeyboardModifier.ShiftModifier)
@@ -3262,7 +3272,7 @@ class MainWindow(QMainWindow):
         sbox.setContentsMargins(0, 2, 0, 0)
 
         if kind == 'bool':
-            chk = QComboBox()                       # селектор «false / true»
+            chk = NoWheelCombo()                       # селектор «false / true»
             chk.addItems(['false', 'true'])
             dflt_b = o.default if o.default is not None else ''
             chk.setCurrentIndex(1 if core.truthy(cur if cur != '' else dflt_b) else 0)
@@ -3280,7 +3290,7 @@ class MainWindow(QMainWindow):
                 inst.values[o.name] = text
                 self.on_changed()
             if kind == 'enum':
-                w = QComboBox()
+                w = NoWheelCombo()
                 w.setEditable(True)
                 w.addItems(o.enum_names())
                 w.setCurrentText(cur)
