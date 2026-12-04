@@ -24,12 +24,15 @@ modules:
     buildsystem: simple                #PIP
     build-options:                     #PIP
       build-args: [--share=network]    #PIP
+      strip: false                     #PIP
+      no-debuginfo: true               #PIP
     build-commands:                    #PIP
       - pip3 install --no-cache-dir --prefix=/app PySide6-Essentials==@PYSIDE_VERSION@ shiboken6==@PYSIDE_VERSION@   #PIP
   - name: ffmpeg-bundled
     buildsystem: simple
-    no-debuginfo: true
-    strip: false               # готовые бинарники не «чистим»
+    build-options:
+      strip: false             # готовые бинарники не «чистим»
+      no-debuginfo: true
     build-commands:
       - install -Dm755 ffmpeg  /app/bin/ffmpeg
       - install -Dm755 ffplay  /app/bin/ffplay
