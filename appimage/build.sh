@@ -87,7 +87,7 @@ echo "== 3/6 ffmpeg"
 for t in ffmpeg ffplay ffprobe; do install -m755 "$IN/ffmpeg/$t" "$APPDIR/usr/bin/$t"; done
 # библиотеки динамического ffmpeg/ffplay/ffprobe -> usr/lib (кроме системных: glibc, графика, звуковые клиенты — они берутся с машины пользователя)
 bundle_libs() {
-    local skip='/(ld-linux[^/]*|libc|libm|libdl|libpthread|librt|libutil|libresolv|libnsl|libGL|libGLX|libGLdispatch|libEGL|libOpenGL|libdrm|libgbm|libasound|libpulse[^/]*|libpulsecommon[^/]*|libjack[^/]*|libvulkan|libgcc_s)[.-]'
+    local skip='/(ld-linux[^/]*|libc|libm|libdl|libpthread|librt|libutil|libresolv|libnsl|libGL|libGLX|libGLdispatch|libEGL|libOpenGL|libdrm|libgbm|libasound|libpulse[^/]*|libpulsecommon[^/]*|libjack[^/]*|libvulkan|libgcc_s|libmvec|libanl|libBrokenLocale|libnss_[^/]*|libthread_db|libmemusage)[.-]'
     local n=0 lib
     for t in ffmpeg ffplay ffprobe; do
         while read -r lib; do
