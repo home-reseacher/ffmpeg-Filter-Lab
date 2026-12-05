@@ -29,7 +29,7 @@ W() { cygpath -w "$1"; }
 echo "== 1/4 манифест и значки (идентификатор: $IDENTITY_NAME, версия $VERSION)"
 mkdir -p "$PKG/Assets"
 export IDENTITY_NAME DISPLAY_NAME VERSION MSIX_PUBLISHER MSIX_PUBLISHER_DISPLAY MSIX_DESCRIPTION
-"$PY" -I - "$RECIPE/AppxManifest.xml.in" "$PKG/AppxManifest.xml" <<'PYM'
+"$PY" -I - "$(W "$RECIPE/AppxManifest.xml.in")" "$(W "$PKG/AppxManifest.xml")" <<'PYM'
 import os, sys
 from xml.sax.saxutils import quoteattr
 t = open(sys.argv[1], encoding='utf-8').read()
@@ -42,7 +42,7 @@ for k, v in m.items():
     t = t.replace(k, attr(v))
 open(sys.argv[2], 'w', encoding='utf-8').write(t)
 PYM
-QT_QPA_PLATFORM=offscreen "$PY" -I - "$RECIPE/icon.png" "$PKG/Assets" <<'PYI'
+QT_QPA_PLATFORM=offscreen "$PY" -I - "$(W "$RECIPE/icon.png")" "$(W "$PKG/Assets")" <<'PYI'
 import sys
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QImage
@@ -54,7 +54,7 @@ for size, name in ((44, 'Square44x44Logo'), (150, 'Square150x150Logo'), (50, 'St
 PYI
 
 echo "== 2/4 заготовка байт-кода (каталог пакета только для чтения)"
-"$PY" -m compileall -q "$PKG/python/Lib" "$PKG/app" >/dev/null || true
+"$PY" -m compileall -q "$(W "$PKG/python/Lib")" "$(W "$PKG/app")" >/dev/null || true
 
 echo "== 3/4 упаковка"
 mkdir -p "$OUT"
