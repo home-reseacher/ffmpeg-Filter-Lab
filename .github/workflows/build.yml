@@ -27,6 +27,10 @@ on:
         description: Собирать портативный zip для Windows
         type: boolean
         default: true
+      msix:
+        description: Windows - ещё и MSIX для Microsoft Store (нужна галочка Windows)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -173,11 +177,17 @@ jobs:
           mkdir -p windows/input/app
           cp src/*.py src/*.json windows/input/app/
           cp ci/windows.config.sh windows/config.sh
+          cp ci/msix.config.sh windows/msix.config.sh
           sed -i -E 's/^EDITION=.*/EDITION="${{ matrix.edition }}"/' windows/config.sh
 
       - name: Сборка
         working-directory: windows
         run: bash build.sh
+
+      - name: MSIX для Microsoft Store
+        if: ${{ inputs.msix }}
+        working-directory: windows
+        run: bash msix.sh
 
       - uses: actions/upload-artifact@v4.4.3
         with:

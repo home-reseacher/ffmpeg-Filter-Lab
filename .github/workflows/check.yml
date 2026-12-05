@@ -35,7 +35,7 @@ jobs:
         run: |
           for f in appimage/build.sh appimage/config.sh appimage/recipe/AppRun \
                    flatpak/build.sh flatpak/config.sh flatpak/recipe/launcher.sh flatpak/recipe/run-flatpak.sh \
-                   windows/build.sh windows/config.sh ci/stage_inputs.sh; do
+                   windows/build.sh windows/config.sh windows/msix.sh windows/msix.config.sh ci/stage_inputs.sh; do
             echo "bash -n $f"; bash -n "$f"
           done
 
