@@ -8,7 +8,7 @@
 #   PySide6*.whl, shiboken6*.whl             -> wheels/            (только appimage, необязательно)
 #   ffmpeg-*win64*.zip                       -> ffmpeg/           (только windows: сборка ffmpeg для Windows)
 #   cpython-*windows*install_only*.tar.gz    -> python/           (только windows)
-#   src-*, ffmpeg-*.tar.*, прочие ffmpeg-*.zip -> не используются (исходники ffmpeg для соблюдения GPL лежат в релизе рядом)
+#   src-*, autobuild-*, ffmpeg-*.tar.*, прочие ffmpeg-*.zip -> не используются (исходники ffmpeg для соблюдения GPL лежат в релизе рядом)
 # Любой другой файл — ошибка: в сборку попадает только то, что названо и проверено по контрольным суммам.
 set -euo pipefail
 SRC="${1:?папка с файлами}"; IN="${2:?папка input}"; KIND="${3:?appimage|flatpak}"
@@ -25,7 +25,7 @@ for f in "$SRC"/*; do
         LICENSE*|COPYING*)     install -m644 "$f" "$IN/ffmpeg/$b";;
         ffmpeg-*win64*.zip)    [ "$KIND" = windows ] && install -m644 "$f" "$IN/ffmpeg/$b" || true;;
         cpython-*windows*install_only*.tar.gz) [ "$KIND" = windows ] && install -m644 "$f" "$IN/python/$b" || true;;
-        src-*|ffmpeg-*.tar.*|ffmpeg-*.zip) ;;      # исходники ffmpeg (для GPL): лежат в релизе, в сборку не идут
+        src-*|autobuild-*|ffmpeg-*.tar.*|ffmpeg-*.zip) ;;      # исходники ffmpeg (для GPL): лежат в релизе, в сборку не идут
         cpython-*linux*install_only*.tar.gz) [ "$KIND" = appimage ] && install -m644 "$f" "$IN/python/$b" || true;;
         appimagetool*.AppImage) [ "$KIND" = appimage ] && install -m755 "$f" "$IN/tools/$b" || true;;
         PySide6*.whl|shiboken6*.whl) [ "$KIND" = appimage ] && install -m644 "$f" "$IN/wheels/$b" || true;;
