@@ -1,6 +1,6 @@
 # Сборка пакетов в GitHub Actions
 
-Workflow `build-packages` (вкладка **Actions** → *build-packages* → **Run workflow**) собирает AppImage и Flatpak выбранной
+Workflow `build-packages` (вкладка **Actions** → *build-packages* → **Run workflow**) собирает AppImage, Flatpak и портативный zip для Windows выбранной
 редакции (или всех четырёх). Он ничего не берёт «последнего» и без проверки: входные файлы лежат в **релизе вашего же репозитория**
 и проверяются по контрольным суммам из `ci/inputs.sha256`.
 
@@ -12,6 +12,8 @@ Workflow `build-packages` (вкладка **Actions** → *build-packages* → *
    - `cpython-3.12.*-x86_64-unknown-linux-gnu-install_only*.tar.gz` (python-build-standalone) — для AppImage;
    - `appimagetool-x86_64.AppImage` — для AppImage;
    - по желанию `PySide6_Essentials-….whl` и `shiboken6-….whl` (иначе PySide6 версии из `ci/appimage.config.sh` скачает pip);
+   - для Windows: `ffmpeg-….-win64-gpl-….zip` — GPL-сборка ffmpeg 9.0 для Windows **без «shared»** (в имени должно быть `win64`; файл не переименовывайте)
+     и `cpython-3.12.*-x86_64-pc-windows-msvc-install_only*.tar.gz` (python-build-standalone, тот же релиз, что и для Linux);
    - **исходники этой сборки ffmpeg** (архив с кодом и скриптами сборки) под именем `src-…` или `ffmpeg-….tar.*` (например, `ffmpeg-9.0.3.tar.bz2`) — они в сборку не идут,
      но лежат в релизе рядом: для GPL вы обязаны дать получателю исходники той версии, что распространяете.
 2. Создайте релиз с тегом **`build-inputs`** (Releases → Draft a new release → тег `build-inputs`) и загрузите туда эти файлы.
@@ -25,8 +27,8 @@ Workflow `build-packages` (вкладка **Actions** → *build-packages* → *
 
 ## Запуск
 
-*Actions → build-packages → Run workflow*: редакция (`all` — все четыре), тег релиза (по умолчанию `build-inputs`), собирать ли Flatpak.
-Результат — в разделе **Artifacts** запуска (файлы `appimage-<редакция>` и `flatpak-<редакция>`: образ, `.sha256`, `…build-info.txt`).
+*Actions → build-packages → Run workflow*: редакция (`all` — все четыре), тег релиза (по умолчанию `build-inputs`) и три галочки: AppImage, Flatpak, Windows.
+Результат — в разделе **Artifacts** запуска (`appimage-<редакция>`, `flatpak-<редакция>`, `windows-<редакция>`: пакет, `.sha256`, `…build-info.txt`).
 
 ## Параметры
 

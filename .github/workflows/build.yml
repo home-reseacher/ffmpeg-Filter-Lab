@@ -15,8 +15,16 @@ on:
         description: Тег релиза с входными данными
         type: string
         default: build-inputs
+      appimage:
+        description: Собирать AppImage (Linux)
+        type: boolean
+        default: true
       flatpak:
-        description: Собирать также Flatpak
+        description: Собирать Flatpak (Linux)
+        type: boolean
+        default: true
+      windows:
+        description: Собирать портативный zip для Windows
         type: boolean
         default: true
 
@@ -40,6 +48,7 @@ jobs:
           fi
 
   appimage:
+    if: ${{ inputs.appimage }}
     needs: prepare
     runs-on: ubuntu-22.04              # старее — совместимее по glibc с чужими дистрибутивами
     strategy:
@@ -127,4 +136,51 @@ jobs:
         with:
           name: flatpak-${{ matrix.edition }}
           path: flatpak/output/*
+          if-no-files-found: error
+
+  windows:
+    if: ${{ inputs.windows }}
+    needs: prepare
+    runs-on: windows-2022
+    defaults:
+      run:
+        shell: bash
+    strategy:
+      fail-fast: false
+      matrix:
+        edition: ${{ fromJSON(needs.prepare.outputs.editions) }}
+    steps:
+      - uses: actions/checkout@v4.2.2
+
+      - name: Входные данные из релиза и проверка контрольных сумм
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.inputs_tag }}
+        run: |
+          T="$(cygpath -u "$RUNNER_TEMP")"
+          grep -v '^#' ci/inputs.sha256 | grep -v '^[[:space:]]*$' > "$T/sums.txt" || true
+          [ -s "$T/sums.txt" ] || { echo "ci/inputs.sha256 пуст: впишите контрольные суммы файлов релиза"; exit 1; }
+          mkdir -p "$T/dl"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir "$T/dl"
+          cd "$T/dl"
+          for f in *; do grep -q "  $f\$" "$T/sums.txt" || { echo "файл $f не указан в ci/inputs.sha256"; exit 1; }; done
+          sha256sum -c --strict "$T/sums.txt"
+
+      - name: Подготовка папок
+        run: |
+          T="$(cygpath -u "$RUNNER_TEMP")"
+          bash ci/stage_inputs.sh "$T/dl" windows/input windows
+          mkdir -p windows/input/app
+          cp src/*.py src/*.json windows/input/app/
+          cp ci/windows.config.sh windows/config.sh
+          sed -i -E 's/^EDITION=.*/EDITION="${{ matrix.edition }}"/' windows/config.sh
+
+      - name: Сборка
+        working-directory: windows
+        run: bash build.sh
+
+      - uses: actions/upload-artifact@v4.4.3
+        with:
+          name: windows-${{ matrix.edition }}
+          path: windows/output/*
           if-no-files-found: error
