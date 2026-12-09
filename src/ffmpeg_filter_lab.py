@@ -551,7 +551,7 @@ TOOLS = None          # заполняется в main(); если None — App 
 def tool_version(path):
     """'4.4.2' из первой строки `программа -version` (или None)."""
     try:
-        out = subprocess.run([path, '-version'], capture_output=True, text=True, errors='replace',
+        out = subprocess.run([path, '-version'], capture_output=True, text=True, encoding='utf-8', errors='replace',
                              timeout=10).stdout
     except (OSError, subprocess.TimeoutExpired):
         return None
@@ -746,7 +746,7 @@ def parse_help(name, text, timeline=False, commands=False):
 
 def run(args, timeout=30):
     try:
-        p = subprocess.run(args, capture_output=True, text=True, errors='replace', timeout=timeout)
+        p = subprocess.run(args, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=timeout)   # ffmpeg пишет в канал UTF-8 (в Windows иначе русские названия устройств портятся)
     except (OSError, subprocess.TimeoutExpired) as e:
         return -1, str(e)
     return p.returncode, (p.stdout or '') + (p.stderr or '')
@@ -1986,7 +1986,7 @@ class Player:
     def _spawn(self, args, followup):
         try:
             p = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                                 stderr=subprocess.PIPE, text=True, errors='replace')
+                                 stderr=subprocess.PIPE, text=True, encoding='utf-8', errors='replace')
         except OSError as e:
             self.q.put(('log', tr('spawn.1') % e))
             return
