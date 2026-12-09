@@ -2430,7 +2430,9 @@ class MainWindow(QMainWindow):
         ml.addLayout(ib)
         self.mid = mid
         bw = zw2 * 2 + 18 + 2 * 2                # наименьшая ширина колонки — десять кнопок патронташа в ряд
-        mid.setMinimumWidth(max(10 * bw, 120))
+        # Явный минимум заменяет подсказку самой раскладки, поэтому берём бо́льшее из двух: на системах с более крупным шрифтом
+        # (Windows) верхний ряд «Цепочка / Шаблон / A–D / ●» иначе вылезал за колонку и налезал на соседнюю.
+        mid.setMinimumWidth(max(10 * bw, 120, mid.minimumSizeHint().width()))
         self.split.addWidget(mid)
 
         # правая колонка — параметры выбранного фильтра
