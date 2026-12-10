@@ -30,7 +30,7 @@ import ffmpeg_filter_lab as core
 import ffmpeg_filter_lab_edition as edmod
 from ffmpeg_filter_lab import CFG, fs, tr
 
-from PySide6.QtCore import QObject, QPointF, QRectF, QSize, Qt, QTimer
+from PySide6.QtCore import QObject, QPointF, QRectF, QSize, QStandardPaths, Qt, QTimer
 from PySide6.QtGui import (QBrush, QColor, QFont, QFontMetrics, QIcon, QImage, QKeySequence, QPainter, QPalette, QPen,
                            QCursor, QFontDatabase, QPixmap, QPolygonF, QShortcut, QTextBlockFormat, QTextCharFormat, QTextCursor)
 from PySide6.QtGui import QTextDocument
@@ -172,6 +172,13 @@ def apply_settings_qt(app):
     core.VS_AXIS = c['graph_axis_color'] or core.blend(core.VS_BG, core.VS_TEXT, 0.5)
     core.VS_IN, core.VS_OUT, core.VS_WARN = c['graph_input_color'], c['graph_output_color'], c['graph_warn_color']
     core.GRAPH_IN_W, core.GRAPH_OUT_W, core.GRAPH_GRID_W = c['graph_input_width'], c['graph_output_width'], c['graph_grid_width']
+
+
+def recordings_dir():
+    """Папка записей с микрофона: «Музыка/ffmpeg-filter-lab» — обычная видимая папка (диалог открытия файла не показывает
+    скрытые каталоги вроде AppData или ~/.local); запасной вариант — каталог данных программы."""
+    base = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.MusicLocation)
+    return os.path.join(base, 'ffmpeg-filter-lab') if base else core.RECORDINGS_DIR
 
 
 def qfont(size, bold=False):
@@ -2708,8 +2715,11 @@ class MainWindow(QMainWindow):
 
     # ---- файл и воспроизведение -------------------------------------------------
     def open_file(self):
+        start = os.path.dirname(self.input) if self.input and os.path.isfile(self.input) else ''
+        if not start and os.path.isdir(recordings_dir()):
+            start = recordings_dir()              # открытие без файла начинается с папки записей
         p, _ = QFileDialog.getOpenFileName(
-            self, tr('build_ui.1'), '',
+            self, tr('build_ui.1'), start,
             '%s (*.wav *.mp3 *.flac *.ogg *.opus *.m4a *.aac *.wma *.mp4 *.mkv *.webm);;%s (*.*)' % (
                 tr('open_file.1'), tr('open_file.2')))
         if p:
@@ -2757,11 +2767,11 @@ class MainWindow(QMainWindow):
             return
         self.player.stop()                                  # воспроизведение глушим, чтобы микрофон не писал колонки
         try:
-            os.makedirs(core.RECORDINGS_DIR, exist_ok=True)
+            os.makedirs(recordings_dir(), exist_ok=True)
         except OSError:
             pass
         sec = int(CFG.get('mic_seconds', 10))
-        out = os.path.join(core.RECORDINGS_DIR, time.strftime('mic_%Y%m%d_%H%M%S.wav'))
+        out = os.path.join(recordings_dir(), time.strftime('mic_%Y%m%d_%H%M%S.wav'))
         self.mic.start(CFG.get('mic_source', ''), sec, out)
         self._mic_icon(True)
         self.status.setText(tr('mic.recording') % sec)
