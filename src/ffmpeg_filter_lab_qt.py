@@ -175,8 +175,10 @@ def apply_settings_qt(app):
 
 
 def recordings_dir():
-    """Папка записей с микрофона: «Музыка/ffmpeg-filter-lab» — обычная видимая папка (диалог открытия файла не показывает
-    скрытые каталоги вроде AppData или ~/.local); запасной вариант — каталог данных программы."""
+    """Папка записей с микрофона. Windows и macOS: «Музыка/ffmpeg-filter-lab» — обычная видимая папка (диалог открытия файла
+    не показывает скрытые каталоги вроде AppData); Linux и запасной вариант — каталог данных программы, как и было."""
+    if not (os.name == 'nt' or sys.platform == 'darwin'):
+        return core.RECORDINGS_DIR
     base = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.MusicLocation)
     return os.path.join(base, 'ffmpeg-filter-lab') if base else core.RECORDINGS_DIR
 
@@ -2716,7 +2718,7 @@ class MainWindow(QMainWindow):
     # ---- файл и воспроизведение -------------------------------------------------
     def open_file(self):
         start = os.path.dirname(self.input) if self.input and os.path.isfile(self.input) else ''
-        if not start and os.path.isdir(recordings_dir()):
+        if not start and (os.name == 'nt' or sys.platform == 'darwin') and os.path.isdir(recordings_dir()):
             start = recordings_dir()              # открытие без файла начинается с папки записей
         p, _ = QFileDialog.getOpenFileName(
             self, tr('build_ui.1'), start,
