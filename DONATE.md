@@ -15,6 +15,25 @@
 
 ### Адреса кошельков
 
+**USDT (ERC-20, сеть Ethereum)**
+```
+0x0161a849ffa50a2659a5a591e407bcff657bfcb9
+```
+
+**ETH (сеть Ethereum)**
+```
+0x0161a849ffa50a2659a5a591e407bcff657bfcb9
+```
+
+**BTC (сеть BTC)**
+```
+bc1q53855rh6af5ma7av3jhj5qmjadvg48s9ytap8q
+```
+
+***Solana (сеть Solana)**
+```
+3PMMwnzTJymvgeoxhPHh1fLJtudH3mi7dm76UeYWywjJ
+```
 
 ### Помочь можно и без денег
 
