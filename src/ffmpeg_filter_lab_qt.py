@@ -30,7 +30,7 @@ import ffmpeg_filter_lab as core
 import ffmpeg_filter_lab_edition as edmod
 from ffmpeg_filter_lab import CFG, fs, tr
 
-from PySide6.QtCore import QObject, QPointF, QRectF, QSize, Qt, QTimer
+from PySide6.QtCore import QObject, QPointF, QRectF, QSize, QStandardPaths, Qt, QTimer
 from PySide6.QtGui import (QBrush, QColor, QFont, QFontMetrics, QIcon, QImage, QKeySequence, QPainter, QPalette, QPen,
                            QCursor, QFontDatabase, QPixmap, QPolygonF, QShortcut, QTextBlockFormat, QTextCharFormat, QTextCursor)
 from PySide6.QtGui import QTextDocument
@@ -172,6 +172,15 @@ def apply_settings_qt(app):
     core.VS_AXIS = c['graph_axis_color'] or core.blend(core.VS_BG, core.VS_TEXT, 0.5)
     core.VS_IN, core.VS_OUT, core.VS_WARN = c['graph_input_color'], c['graph_output_color'], c['graph_warn_color']
     core.GRAPH_IN_W, core.GRAPH_OUT_W, core.GRAPH_GRID_W = c['graph_input_width'], c['graph_output_width'], c['graph_grid_width']
+
+
+def recordings_dir():
+    """Папка записей с микрофона. Windows и macOS: «Музыка/ffmpeg-filter-lab» — обычная видимая папка (диалог открытия файла
+    не показывает скрытые каталоги вроде AppData); Linux и запасной вариант — каталог данных программы, как и было."""
+    if not (os.name == 'nt' or sys.platform == 'darwin'):
+        return core.RECORDINGS_DIR
+    base = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.MusicLocation)
+    return os.path.join(base, 'ffmpeg-filter-lab') if base else core.RECORDINGS_DIR
 
 
 def qfont(size, bold=False):
@@ -1787,6 +1796,8 @@ class ManualWindow(QWidget):
         self.secs = []                      # номера разделов, найденные в файле переводов (manual.01.h, manual.02.h …)
         while '%s.%02d.h' % (self.pre, len(self.secs) + 1) in core._TR:
             self.secs.append(len(self.secs) + 1)
+        if self.pre == 'manual' and not self.app.edition.donate():      # раздел 20 («Поддержать проект») — только там, где есть кнопка
+            self.secs = [i for i in self.secs if i != 20]
         lay = QVBoxLayout(self)
         lay.setContentsMargins(6, 6, 6, 6)
         bar = QHBoxLayout()
@@ -1884,6 +1895,9 @@ class ManualWindow(QWidget):
             gate = {10: 'graphs', 18: 'templates'}.get(i) if self.pre == 'manual' else None
             if gate and not ed.has(gate):            # раздел о недоступной возможности — только пояснение
                 body = tr('ed.sec_locked') % (tr('ed.name.' + ed.name), tr('ed.name.' + ed.need(gate)))
+            elif self.pre == 'manual' and i == 20:
+                wl = '\n'.join('%s\n    %s' % (n, a) for n, a in edmod.DONATE_WALLETS)
+                body = body.replace('@WALLETS@', wl)
             elif self.pre == 'manual' and i == 17 and not ed.has('bank'):
                 body = tr('ed.sec_fav_only') % (tr('ed.name.' + ed.name), tr('ed.name.' + ed.need('bank'))) + '\n\n' + body
             for para in body.split('\n\n'):
@@ -2285,6 +2299,9 @@ class MainWindow(QMainWindow):
         top2.addWidget(icon_button('help', tr('manual.button_tip'), self.open_manual, tr('manual.button')))
         top2.addSpacing(4)
         top2.addWidget(icon_button('settings', tr('settings.button_tip'), self.open_settings, tr('settings.button')))
+        if self.edition.donate():
+            top2.addSpacing(4)
+            top2.addWidget(icon_button('coffee', tr('donate.tip'), self.open_donate, tr('donate.button')))
         root.addLayout(top2)
         QShortcut(QKeySequence('F1'), self, activated=self.open_manual)
         QShortcut(QKeySequence('F2'), self, activated=self.open_settings)
@@ -2430,7 +2447,9 @@ class MainWindow(QMainWindow):
         ml.addLayout(ib)
         self.mid = mid
         bw = zw2 * 2 + 18 + 2 * 2                # наименьшая ширина колонки — десять кнопок патронташа в ряд
-        mid.setMinimumWidth(max(10 * bw, 120))
+        # Явный минимум заменяет подсказку самой раскладки, поэтому берём бо́льшее из двух: на системах с более крупным шрифтом
+        # (Windows) верхний ряд «Цепочка / Шаблон / A–D / ●» иначе вылезал за колонку и налезал на соседнюю.
+        mid.setMinimumWidth(max(10 * bw, 120, mid.minimumSizeHint().width()))
         self.split.addWidget(mid)
 
         # правая колонка — параметры выбранного фильтра
@@ -2706,8 +2725,11 @@ class MainWindow(QMainWindow):
 
     # ---- файл и воспроизведение -------------------------------------------------
     def open_file(self):
+        start = os.path.dirname(self.input) if self.input and os.path.isfile(self.input) else ''
+        if not start and (os.name == 'nt' or sys.platform == 'darwin') and os.path.isdir(recordings_dir()):
+            start = recordings_dir()              # открытие без файла начинается с папки записей
         p, _ = QFileDialog.getOpenFileName(
-            self, tr('build_ui.1'), '',
+            self, tr('build_ui.1'), start,
             '%s (*.wav *.mp3 *.flac *.ogg *.opus *.m4a *.aac *.wma *.mp4 *.mkv *.webm);;%s (*.*)' % (
                 tr('open_file.1'), tr('open_file.2')))
         if p:
@@ -2723,7 +2745,7 @@ class MainWindow(QMainWindow):
 
     def _mic_refresh(self):
         """Список источников (заново при каждом открытии списка); выбранный запоминается в настройках."""
-        src = core.mic_sources()
+        src = core.mic_sources(self.ff)
         cur = CFG.get('mic_source', '')
         self.mic_cmb.blockSignals(True)
         self.mic_cmb.clear()
@@ -2755,11 +2777,11 @@ class MainWindow(QMainWindow):
             return
         self.player.stop()                                  # воспроизведение глушим, чтобы микрофон не писал колонки
         try:
-            os.makedirs(core.RECORDINGS_DIR, exist_ok=True)
+            os.makedirs(recordings_dir(), exist_ok=True)
         except OSError:
             pass
         sec = int(CFG.get('mic_seconds', 10))
-        out = os.path.join(core.RECORDINGS_DIR, time.strftime('mic_%Y%m%d_%H%M%S.wav'))
+        out = os.path.join(recordings_dir(), time.strftime('mic_%Y%m%d_%H%M%S.wav'))
         self.mic.start(CFG.get('mic_source', ''), sec, out)
         self._mic_icon(True)
         self.status.setText(tr('mic.recording') % sec)
@@ -3896,6 +3918,12 @@ class MainWindow(QMainWindow):
 
     def open_manual(self):
         self._open_single('_manual', lambda: ManualWindow(self))
+
+    def open_donate(self):
+        self._open_single('_manual', lambda: ManualWindow(self))
+        w = getattr(self, '_manual', None)
+        if w is not None and 20 in w.secs:
+            w.toc.setCurrentRow(w.secs.index(20))
 
     def open_reference(self):
         self._open_single('_ref', lambda: ManualWindow(self, 'ref'))

@@ -62,6 +62,17 @@ except ImportError:          # логика ниже работает и без 
 #  Язык: ключ --lang КОД  >  файл настроек  >  язык системы (если его нет среди языков — английский).
 # ============================================================================
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+
+if os.name == 'nt':
+    # Программа без консоли (pythonw): каждый запуск ffmpeg/ffplay иначе мигает чёрным окном. Флаг добавляется ко всем
+    # запускам процессов (subprocess.run использует Popen), в том числе из модулей графа.
+    _RealPopen = subprocess.Popen
+
+    class _NoWindowPopen(_RealPopen):
+        def __init__(self, *a, **kw):
+            kw['creationflags'] = kw.get('creationflags', 0) | subprocess.CREATE_NO_WINDOW
+            super().__init__(*a, **kw)
+    subprocess.Popen = _NoWindowPopen
 # Папки рядом со скриптами:  settings/ — все файлы настроек JSON (настройки, патронташ/избранное/банк цепочек и шаблонов);
 # filters/ — цепочки, сохранённые на диск отдельными файлами; templates/ — шаблоны (графы), сохранённые отдельными файлами;
 # icons/ — значки кнопок (*.png): недостающие создаются при запуске, любой можно заменить своим файлом того же имени.
@@ -77,7 +88,12 @@ def _data_dir():
         return os.path.abspath(os.path.expanduser(env.strip()))
     if os.access(SCRIPT_DIR, os.W_OK):
         return SCRIPT_DIR
-    base = os.environ.get('XDG_DATA_HOME') or os.path.join(os.path.expanduser('~'), '.local', 'share')
+    if os.name == 'nt':                                      # Windows: %APPDATA%\\ffmpeg-filter-lab
+        base = os.environ.get('APPDATA') or os.path.join(os.path.expanduser('~'), 'AppData', 'Roaming')
+    elif sys.platform == 'darwin':                           # macOS: ~/Library/Application Support/ffmpeg-filter-lab
+        base = os.path.join(os.path.expanduser('~'), 'Library', 'Application Support')
+    else:
+        base = os.environ.get('XDG_DATA_HOME') or os.path.join(os.path.expanduser('~'), '.local', 'share')
     return os.path.join(base, 'ffmpeg-filter-lab')
 
 
@@ -535,7 +551,7 @@ TOOLS = None          # заполняется в main(); если None — App 
 def tool_version(path):
     """'4.4.2' из первой строки `программа -version` (или None)."""
     try:
-        out = subprocess.run([path, '-version'], capture_output=True, text=True, errors='replace',
+        out = subprocess.run([path, '-version'], capture_output=True, text=True, encoding='utf-8', errors='replace',
                              timeout=10).stdout
     except (OSError, subprocess.TimeoutExpired):
         return None
@@ -730,7 +746,7 @@ def parse_help(name, text, timeline=False, commands=False):
 
 def run(args, timeout=30):
     try:
-        p = subprocess.run(args, capture_output=True, text=True, errors='replace', timeout=timeout)
+        p = subprocess.run(args, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=timeout)   # ffmpeg пишет в канал UTF-8 (в Windows иначе русские названия устройств портятся)
     except (OSError, subprocess.TimeoutExpired) as e:
         return -1, str(e)
     return p.returncode, (p.stdout or '') + (p.stderr or '')
@@ -752,8 +768,13 @@ def list_audio_filters(ff):
     return res
 
 
-LADSPA_DEFAULT_DIRS = ('~/.ladspa/lib', '/usr/local/lib/ladspa', '/usr/lib/ladspa', '/usr/lib64/ladspa',
-                       '/usr/lib/x86_64-linux-gnu/ladspa')
+if sys.platform == 'darwin':
+    LADSPA_DEFAULT_DIRS = ('~/Library/Audio/Plug-Ins/LADSPA', '/Library/Audio/Plug-Ins/LADSPA', '/usr/local/lib/ladspa')
+elif os.name == 'nt':
+    LADSPA_DEFAULT_DIRS = ()                 # в сборках ffmpeg для Windows фильтра ladspa нет
+else:
+    LADSPA_DEFAULT_DIRS = ('~/.ladspa/lib', '/usr/local/lib/ladspa', '/usr/lib/ladspa', '/usr/lib64/ladspa',
+                           '/usr/lib/x86_64-linux-gnu/ladspa')
 LADSPA_CLI = None          # значение ключа --ladspa (заполняется в main)
 
 
@@ -761,7 +782,7 @@ def _resolve_dirs(cfg, env_path, defaults):
     """(существующие папки, указанные-но-отсутствующие). cfg — явная настройка (ключ/константа), иначе env_path, иначе defaults."""
     explicit = bool((cfg or '').strip())
     raw = cfg if explicit else (env_path or '')
-    items = [x for x in raw.split(':') if x.strip()] if raw.strip() else list(defaults)
+    items = [x for x in raw.split(os.pathsep) if x.strip()] if raw.strip() else list(defaults)
     dirs, missing, seen = [], [], set()
     for d in items:
         p = os.path.abspath(os.path.expanduser(d.strip()))
@@ -887,7 +908,12 @@ def scan_ladspa(ff, dirs):
 #  LV2. Сам ffmpeg список плагинов LV2 не печатает, поэтому плагины ищутся по описаниям
 #  (manifest.ttl и файлам rdfs:seeAlso) в пакетах ИМЯ.lv2; ffmpeg нужен для проверки и работы.
 # ----------------------------------------------------------------------------
-LV2_DEFAULT_DIRS = ('~/.lv2', '/usr/local/lib/lv2', '/usr/lib/lv2', '/usr/lib64/lv2', '/usr/lib/x86_64-linux-gnu/lv2')
+if sys.platform == 'darwin':
+    LV2_DEFAULT_DIRS = ('~/Library/Audio/Plug-Ins/LV2', '/Library/Audio/Plug-Ins/LV2', '/usr/local/lib/lv2')
+elif os.name == 'nt':
+    LV2_DEFAULT_DIRS = ()
+else:
+    LV2_DEFAULT_DIRS = ('~/.lv2', '/usr/local/lib/lv2', '/usr/lib/lv2', '/usr/lib64/lv2', '/usr/lib/x86_64-linux-gnu/lv2')
 LV2_CLI = None             # значение ключа --lv2 (заполняется в main)
 
 NS_LV2 = 'http://lv2plug.in/ns/lv2core#'
@@ -1370,7 +1396,7 @@ def scan_lv2(ff, dirs, check=False, keep_unsupported=False):
     Возвращает ({имя: FilterSpec}, статистика)."""
     bundles = lv2_bundles(dirs)
     if dirs:
-        os.environ['LV2_PATH'] = ':'.join(dirs)             # чтобы ffmpeg (проверка) и ffplay видели те же пакеты
+        os.environ['LV2_PATH'] = os.pathsep.join(dirs)             # чтобы ffmpeg (проверка) и ffplay видели те же пакеты
     stats = {'bundles': len(bundles), 'plugins': 0, 'skipped': 0, 'failed': [], 'parse_errors': 0, 'unreadable': [],
              'no_filter': False, 'unsupported': []}
     if ff:
@@ -1773,7 +1799,7 @@ def nudge_text(text, direction, big, is_int, lo, hi):
 # ----------------------------------------------------------------------------
 #  Запись с микрофона: короткий фрагмент во временный WAV, который дальше работает как обычный входной файл
 # ----------------------------------------------------------------------------
-def mic_sources():
+def _mic_sources_pulse():
     """[(код, подпись)]: ('', «по умолчанию») и входы PulseAudio/PipeWire (pactl), без «monitor»-источников (это выходы)."""
     out = [('', tr('mic.default'))]
     env = dict(os.environ, LC_ALL='C', LANG='C', LANGUAGE='C')      # вывод pactl переводится («Имя:», «Описание:») — просим английский
@@ -1808,6 +1834,63 @@ def mic_sources():
     return out + mons
 
 
+def _list_devices(ff, args):
+    """Вывод `ffmpeg -list_devices true ...` (ffmpeg печатает список в stderr и завершается с ошибкой — это нормально)."""
+    if not ff:
+        return ''
+    return run([ff, '-hide_banner'] + args, timeout=15)[1]
+
+
+def _dshow_audio(ff):
+    """Windows: имена звуковых входов DirectShow."""
+    names, in_audio = [], False
+    for ln in _list_devices(ff, ['-list_devices', 'true', '-f', 'dshow', '-i', 'dummy']).splitlines():
+        if 'audio devices' in ln:
+            in_audio = True
+        elif 'video devices' in ln:
+            in_audio = False
+        if 'Alternative name' in ln:
+            continue
+        m = re.search(r'"([^"]+)"', ln)
+        if m and ('(audio)' in ln or (in_audio and '(video)' not in ln)) and m.group(1) not in names:
+            names.append(m.group(1))
+    return names
+
+
+def _avf_audio(ff):
+    """macOS: [(номер, имя)] звуковых входов AVFoundation."""
+    out, in_audio = [], False
+    for ln in _list_devices(ff, ['-f', 'avfoundation', '-list_devices', 'true', '-i', '']).splitlines():
+        if 'audio devices' in ln:
+            in_audio = True
+        elif 'video devices' in ln:
+            in_audio = False
+        m = re.search(r'\[(\d+)\]\s+(.+?)\s*$', ln)
+        if in_audio and m:
+            out.append((m.group(1), m.group(2)))
+    return out
+
+
+def mic_sources(ff=None):
+    """[(код, подпись)] входов для записи; первым — «по умолчанию» (код ''). Linux: PulseAudio/PipeWire, Windows: DirectShow,
+    macOS: AVFoundation (для двух последних нужен путь к ffmpeg)."""
+    if os.name == 'nt':
+        return [('', tr('mic.default'))] + [(n, n) for n in _dshow_audio(ff or (TOOLS.ff if TOOLS else None))]
+    if sys.platform == 'darwin':
+        return [('', tr('mic.default'))] + [(i, n) for i, n in _avf_audio(ff or (TOOLS.ff if TOOLS else None))]
+    return _mic_sources_pulse()
+
+
+def mic_inputs(ff, source):
+    """[(формат, вход)] — что пробовать для записи с выбранного источника (пустой — «по умолчанию»)."""
+    if os.name == 'nt':
+        name = source or next(iter(_dshow_audio(ff)), '')
+        return [('dshow', 'audio=' + name)] if name else []
+    if sys.platform == 'darwin':
+        return [('avfoundation', ':' + (source or 'default'))]
+    return [('pulse', source or 'default'), ('alsa', source or 'default')]
+
+
 class MicRecorder:
     """Запись микрофона через ffmpeg в WAV (16 бит, моно/как у источника). Без Tk: по окончании кладёт в очередь
     ('mic', (успех, сообщение, путь)). stop() завершает запись раньше срока — файл при этом дописывается корректно."""
@@ -1840,14 +1923,17 @@ class MicRecorder:
     def _force(p):
         if p.poll() is None:
             try:
-                p.send_signal(signal.SIGINT if os.name != 'nt' else signal.CTRL_BREAK_EVENT)
+                (p.send_signal(signal.SIGINT) if os.name != 'nt' else p.terminate())
             except (OSError, ValueError):
                 p.terminate()
 
     def _work(self, source, seconds, out):
         ok, msg = False, ''
         try:
-            for fmt, src in (('pulse', source or 'default'), ('alsa', source or 'default')):
+            inputs = mic_inputs(self.ff, source)
+            if not inputs:
+                msg = tr('mic.no_device')
+            for fmt, src in inputs:
                 cmd = [self.ff, '-y', '-hide_banner', '-loglevel', 'error', '-f', fmt, '-i', src,
                        '-t', str(seconds), '-vn', '-c:a', 'pcm_s16le', out]
                 try:
@@ -1900,7 +1986,7 @@ class Player:
     def _spawn(self, args, followup):
         try:
             p = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                                 stderr=subprocess.PIPE, text=True, errors='replace')
+                                 stderr=subprocess.PIPE, text=True, encoding='utf-8', errors='replace')
         except OSError as e:
             self.q.put(('log', tr('spawn.1') % e))
             return
@@ -2861,6 +2947,10 @@ def _icon_defs():
             (P_line([(12 + 7.4 * math.cos(a * math.pi / 4), 12 + 7.4 * math.sin(a * math.pi / 4)),
                      (12 + 10.2 * math.cos(a * math.pi / 4), 12 + 10.2 * math.sin(a * math.pi / 4))], 3.4), ICON_DARK)
             for a in range(8)],
+        'coffee': [(P_rect(4, 9, 16, 20, 2.5), '#8d5524'),
+                   (P_rect(5.6, 10.6, 14.4, 18.4, 1.4), '#c68642'), (P_ring(17, 13.6, 3.0, 1.9, 270, 90), '#8d5524'),
+                   (P_rect(2.5, 20.4, 18, 22, 0.8), ICON_DARK),
+                   (P_line([(7, 7), (7, 3.5)], 1.4), ICON_GRAY), (P_line([(10, 7), (10, 3.5)], 1.4), ICON_GRAY), (P_line([(13, 7), (13, 4.5)], 1.4), ICON_GRAY)],
         'reset': [(P_ring(12, 12, 7.5, 2.6, 220, 500), ICON_ORANGE),
                   (P_poly((4.5, 3.0), (3.5, 11.2), (11.5, 8.2)), ICON_ORANGE)],
         'copy': [(P_rect(8.5, 2.5, 21, 16.5, 1.8), ICON_DARK), (P_rect(10.1, 4.1, 19.4, 14.9, 0.8), ICON_WHITE),
@@ -5117,7 +5207,7 @@ class App:
             if missing:
                 self.q.put(('log', tr('load_specs_thread.4') + ', '.join(missing)))
             if dirs:
-                os.environ['LADSPA_PATH'] = ':'.join(dirs)      # чтобы ffmpeg/ffplay находили библиотеки и по имени
+                os.environ['LADSPA_PATH'] = os.pathsep.join(dirs)      # чтобы ffmpeg/ffplay находили библиотеки и по имени
             lspecs, st = scan_ladspa(self.ff, dirs)
             self.q.put(('ladspa', (lspecs, st, dirs)))
         except Exception as e:      # noqa: BLE001
@@ -5127,7 +5217,7 @@ class App:
             if missing:
                 self.q.put(('log', tr('load_specs_thread.6') + ', '.join(missing)))
             if dirs:
-                os.environ['LV2_PATH'] = ':'.join(dirs)         # чтобы ffmpeg/ffplay находили те же пакеты
+                os.environ['LV2_PATH'] = os.pathsep.join(dirs)         # чтобы ffmpeg/ffplay находили те же пакеты
             lspecs, st = scan_lv2(self.ff, dirs)
             self.q.put(('lv2', (lspecs, st, dirs)))
         except Exception as e:      # noqa: BLE001
@@ -5217,7 +5307,7 @@ class App:
     # ---- запись с микрофона --------------------------------------------------------------------
     def _mic_refresh(self):
         """Список источников (заново при каждом открытии списка); выбранный запоминается в настройках."""
-        src = mic_sources()
+        src = mic_sources(self.ff)
         self.mic_codes, self.mic_labels = [c for c, _ in src], [t for _, t in src]
         self.mic_cmb.configure(values=self.mic_labels)
         cur = CFG.get('mic_source', '')
@@ -6390,7 +6480,7 @@ def lang_check(path=None):
         used = set(re.findall(r"\btr\('([^']+)'\)", src))
     except OSError:
         used = set()
-    used |= {'set.' + k for k in DEFAULT_SETTINGS if k not in ('language', 'heat_scheme', 'heat_brightness', 'heat_haze', 'mic_source')} | set(LV2_UNITS.values()) | {m[1] for m in VS_MODES} | {g for g, _f in SETTINGS_FIELDS} | {'noise.' + c for c in NOISE_COLORS} | {'vsw.heat_' + k for k in HEAT_ORDER} | {k for k in _TR if k.startswith(('manual.', 'pre.', 'vs2.', 'ref.', 'ms.', 'wrap.', 'gt.', 'mic.', 'ed.', 'pack.'))}
+    used |= {'set.' + k for k in DEFAULT_SETTINGS if k not in ('language', 'heat_scheme', 'heat_brightness', 'heat_haze', 'mic_source')} | set(LV2_UNITS.values()) | {m[1] for m in VS_MODES} | {g for g, _f in SETTINGS_FIELDS} | {'noise.' + c for c in NOISE_COLORS} | {'vsw.heat_' + k for k in HEAT_ORDER} | {k for k in _TR if k.startswith(('manual.', 'pre.', 'vs2.', 'ref.', 'ms.', 'wrap.', 'gt.', 'mic.', 'ed.', 'pack.', 'donate.'))}
     for key in sorted(used - set(_TR)):
         print(tr('langcheck.unknown') % key)
         bad += 1
