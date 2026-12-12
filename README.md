@@ -77,3 +77,9 @@ python3 src/ffmpeg_filter_lab_qt.py [file]
 
 Requires Python 3, PySide6 and ffmpeg/ffplay/ffprobe (in `PATH` or at the paths set in the constants at the top of
 `ffmpeg_filter_lab.py`). For testing a given edition from the sources: `FFMPEG_LAB_EDITION=expert python3 ffmpeg_filter_lab_qt.py`.
+
+## Поддержать проект / Support the project
+
+Программа свободная и работает без пожертвований. Добровольная поддержка (криптовалюта) — на странице [DONATE.md](DONATE.md).
+
+The program is free and works without donations. Voluntary support (cryptocurrency) is described in [DONATE.md](DONATE.md).
