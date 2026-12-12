@@ -15,13 +15,29 @@ on:
         description: Тег релиза с входными данными
         type: string
         default: build-inputs
-      flatpak:
-        description: Собирать также Flatpak
+      appimage:
+        description: Собирать AppImage (Linux)
         type: boolean
         default: true
+      flatpak:
+        description: Собирать Flatpak (Linux)
+        type: boolean
+        default: true
+      windows:
+        description: Собирать портативный zip для Windows
+        type: boolean
+        default: true
+      msix:
+        description: Windows - ещё и MSIX для Microsoft Store (нужна галочка Windows)
+        type: boolean
+        default: false
+      release_tag:
+        description: "Тег релиза для публикации AppImage и Flatpak (например v1.0.0). Пусто - не публиковать. zip и MSIX в релиз не попадают"
+        type: string
+        default: ""
 
 permissions:
-  contents: read
+  contents: read      # задания сборки только читают; запись в релиз получает лишь задание publish ниже
 
 jobs:
   prepare:
@@ -40,6 +56,7 @@ jobs:
           fi
 
   appimage:
+    if: ${{ inputs.appimage }}
     needs: prepare
     runs-on: ubuntu-22.04              # старее — совместимее по glibc с чужими дистрибутивами
     strategy:
@@ -128,3 +145,94 @@ jobs:
           name: flatpak-${{ matrix.edition }}
           path: flatpak/output/*
           if-no-files-found: error
+
+  windows:
+    if: ${{ inputs.windows }}
+    needs: prepare
+    runs-on: windows-2022
+    defaults:
+      run:
+        shell: bash
+    strategy:
+      fail-fast: false
+      matrix:
+        edition: ${{ fromJSON(needs.prepare.outputs.editions) }}
+    steps:
+      - uses: actions/checkout@v4.2.2
+
+      - name: Входные данные из релиза и проверка контрольных сумм
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.inputs_tag }}
+        run: |
+          T="$(cygpath -u "$RUNNER_TEMP")"
+          grep -v '^#' ci/inputs.sha256 | grep -v '^[[:space:]]*$' > "$T/sums.txt" || true
+          [ -s "$T/sums.txt" ] || { echo "ci/inputs.sha256 пуст: впишите контрольные суммы файлов релиза"; exit 1; }
+          mkdir -p "$T/dl"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir "$T/dl"
+          cd "$T/dl"
+          for f in *; do grep -q "  $f\$" "$T/sums.txt" || { echo "файл $f не указан в ci/inputs.sha256"; exit 1; }; done
+          sha256sum -c --strict "$T/sums.txt"
+
+      - name: Подготовка папок
+        run: |
+          T="$(cygpath -u "$RUNNER_TEMP")"
+          bash ci/stage_inputs.sh "$T/dl" windows/input windows
+          mkdir -p windows/input/app
+          cp src/*.py src/*.json windows/input/app/
+          cp ci/windows.config.sh windows/config.sh
+          cp ci/msix.config.sh windows/msix.config.sh
+          sed -i -E 's/^EDITION=.*/EDITION="${{ matrix.edition }}"/' windows/config.sh
+
+      - name: Сборка
+        working-directory: windows
+        run: bash build.sh
+
+      - name: MSIX для Microsoft Store
+        if: ${{ inputs.msix }}
+        working-directory: windows
+        run: bash msix.sh
+
+      - uses: actions/upload-artifact@v4.4.3
+        with:
+          name: windows-${{ matrix.edition }}
+          path: windows/output/*
+          if-no-files-found: error
+
+  # Публикация в релиз: только AppImage и Flatpak. Windows (zip и MSIX) остаются артефактами запуска и в релиз не попадают.
+  publish:
+    if: ${{ !cancelled() && inputs.release_tag != '' && !contains(needs.*.result, 'failure') && (needs.appimage.result == 'success' || needs.flatpak.result == 'success') }}
+    needs: [appimage, flatpak]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4.1.8
+        with:
+          pattern: appimage-*
+          path: dist
+          merge-multiple: true
+
+      - uses: actions/download-artifact@v4.1.8
+        with:
+          pattern: flatpak-*
+          path: dist
+          merge-multiple: true
+
+      - name: Контрольные суммы
+        working-directory: dist
+        run: |
+          ls -l
+          sha256sum *.AppImage *.flatpak > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Выпуск релиза
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag }}
+        run: |
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$TAG" \
+              --notes "AppImage и Flatpak. Контрольные суммы - в SHA256SUMS.txt."
+          fi
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber dist/*
