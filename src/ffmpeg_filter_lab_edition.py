@@ -18,7 +18,7 @@ DONATE_EDITIONS = ("extended", "expert_plus")
 DONATE = True          # сборка может выключить кнопку (Магазин): скрипты сборки подставляют False
 # Адреса криптокошельков: ((«Название и сеть», «адрес»), ...). Пока пусто — кнопка и раздел не показываются.
 # Пример: (("Bitcoin (BTC)", "bc1..."), ("USDT (TRC20)", "T..."))
-DONATE_WALLETS = (("Bitcoin (BTC)", "bc1q53855rh6af5ma7av3jhj5qmjadvg48s9ytap8q"), ("Etherium (ETH/USDT)", "0x0161a849ffa50a2659a5a591e407bcff657bfcb9"), ("Solana (Solana)", "3PMMwnzTJymvgeoxhPHh1fLJtudH3mi7dm76UeYWywjJ")")
+DONATE_WALLETS = (("Bitcoin (BTC)", "bc1q53855rh6af5ma7av3jhj5qmjadvg48s9ytap8q"), ("Etherium (ETH/USDT)", "0x0161a849ffa50a2659a5a591e407bcff657bfcb9"), ("Solana (Solana)", "3PMMwnzTJymvgeoxhPHh1fLJtudH3mi7dm76UeYWywjJ"))
 
 ORDER = ("basic", "extended", "expert", "expert_plus")
 FEATURE_MIN = {"bank": "extended", "graphs": "extended", "templates": "expert", "preset_pack": "expert_plus"}
