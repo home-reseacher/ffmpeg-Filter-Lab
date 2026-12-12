@@ -5784,6 +5784,38 @@
    "de": "Kein Audioeingang gefunden. Prüfen Sie, ob ein Mikrofon angeschlossen und in den Datenschutzeinstellungen erlaubt ist.",
    "es": "No se encontró ninguna entrada de audio. Compruebe que hay un micrófono conectado y permitido en los ajustes de privacidad.",
    "fr": "Aucune entrée audio trouvée. Vérifiez qu’un micro est branché et autorisé dans les réglages de confidentialité."
+  },
+  "donate.button": {
+   "ru": "На чашку кофе",
+   "en": "Buy me a coffee",
+   "uk": "На горнятко кави",
+   "de": "Einen Kaffee spendieren",
+   "es": "Invítame a un café",
+   "fr": "Offrir un café"
+  },
+  "donate.tip": {
+   "ru": "Поддержать проект: откроется раздел руководства с адресами криптокошельков (необязательно — программа работает полностью)",
+   "en": "Support the project: opens the manual section with the crypto wallet addresses (optional — the program works fully without it)",
+   "uk": "Підтримати проєкт: відкриється розділ посібника з адресами криптогаманців (необов’язково — програма працює повністю)",
+   "de": "Das Projekt unterstützen: öffnet den Handbuchabschnitt mit den Krypto-Wallet-Adressen (freiwillig — das Programm funktioniert vollständig ohne)",
+   "es": "Apoyar el proyecto: abre la sección del manual con las direcciones de las carteras cripto (opcional: el programa funciona por completo sin ello)",
+   "fr": "Soutenir le projet : ouvre la section du manuel avec les adresses des portefeuilles crypto (facultatif — le programme fonctionne entièrement sans)"
+  },
+  "manual.20.h": {
+   "ru": "Поддержать проект: «на чашку кофе» и другая помощь",
+   "en": "Supporting the project: “a cup of coffee” and other ways to help",
+   "uk": "Підтримати проєкт: «на горнятко кави» та інша допомога",
+   "de": "Das Projekt unterstützen: „ein Kaffee“ und andere Hilfe",
+   "es": "Apoyar el proyecto: «un café» y otras formas de ayudar",
+   "fr": "Soutenir le projet : « un café » et autres façons d’aider"
+  },
+  "manual.20.t": {
+   "ru": "Программа свободная и полностью работает без каких-либо пожертвований. Если она вам пригодилась и вы хотите поблагодарить автора «чашкой кофе», можно отправить любую сумму в криптовалюте на адреса ниже.\n\n• Пожертвование добровольное и ничего не даёт взамен: возможности программы, редакции и готовые наборы от него не меняются.\n• Отправляйте только в той сети, которая указана рядом с адресом: перевод в другую сеть может быть потерян безвозвратно. Криптовалютные переводы нельзя отменить.\n• Адрес лучше копировать, а не набирать вручную: выделите строку ниже и скопируйте её.\n\n## Адреса кошельков\n\n@WALLETS@\n\n## Помочь можно и без денег\n\n• Сообщите об ошибке или о неудобстве: подробное описание помогает исправить быстрее.\n• Предложите улучшение или поделитесь строкой шаблона, которая не разобралась.\n• Расскажите о программе тем, кому она может пригодиться.",
+   "en": "The program is free software and works fully without any donations. If it has been useful and you would like to thank the author with “a cup of coffee”, you can send any amount in cryptocurrency to the addresses below.\n\n• A donation is voluntary and gives nothing in return: program features, editions and ready-made sets do not change because of it.\n• Send only on the network shown next to the address: a transfer on a different network can be lost for good. Cryptocurrency transfers cannot be reversed.\n• Copy the address rather than typing it by hand: select the line below and copy it.\n\n## Wallet addresses\n\n@WALLETS@\n\n## You can help without money\n\n• Report a bug or an inconvenience: a detailed description helps fix it faster.\n• Suggest an improvement, or share a template string that was not parsed.\n• Tell others who might find the program useful.",
+   "uk": "Програма вільна й повністю працює без будь-яких пожертв. Якщо вона знадобилася й ви хочете подякувати авторові «горнятком кави», можна надіслати будь-яку суму в криптовалюті на адреси нижче.\n\n• Пожертва добровільна й нічого не дає натомість: можливості програми, редакції та готові набори від неї не змінюються.\n• Надсилайте лише в тій мережі, що вказана поруч з адресою: переказ в іншу мережу може бути втрачений безповоротно. Криптовалютні перекази не можна скасувати.\n• Адресу краще копіювати, а не набирати вручну: виділіть рядок нижче й скопіюйте його.\n\n## Адреси гаманців\n\n@WALLETS@\n\n## Допомогти можна й без грошей\n\n• Повідомте про помилку чи незручність: докладний опис допомагає виправити швидше.\n• Запропонуйте покращення або поділіться рядком шаблону, який не розібрався.\n• Розкажіть про програму тим, кому вона може стати в пригоді.",
+   "de": "Das Programm ist freie Software und funktioniert vollständig ohne Spenden. Wenn es Ihnen nützlich war und Sie dem Autor mit „einem Kaffee“ danken möchten, können Sie einen beliebigen Betrag in Kryptowährung an die unten stehenden Adressen senden.\n\n• Eine Spende ist freiwillig und bringt keine Gegenleistung: Funktionen, Editionen und fertige Sets des Programms ändern sich dadurch nicht.\n• Senden Sie nur in dem Netzwerk, das neben der Adresse steht: Eine Überweisung in ein anderes Netzwerk kann endgültig verloren gehen. Krypto-Überweisungen lassen sich nicht rückgängig machen.\n• Kopieren Sie die Adresse, statt sie abzutippen: Markieren Sie die Zeile unten und kopieren Sie sie.\n\n## Wallet-Adressen\n\n@WALLETS@\n\n## Auch ohne Geld können Sie helfen\n\n• Melden Sie einen Fehler oder eine Unannehmlichkeit: Eine genaue Beschreibung beschleunigt die Behebung.\n• Schlagen Sie eine Verbesserung vor oder teilen Sie eine Vorlagenzeile, die nicht erkannt wurde.\n• Erzählen Sie anderen von dem Programm, die es gebrauchen können.",
+   "es": "El programa es libre y funciona por completo sin donaciones. Si le ha resultado útil y quiere agradecérselo al autor con «un café», puede enviar cualquier importe en criptomoneda a las direcciones de abajo.\n\n• La donación es voluntaria y no da nada a cambio: las funciones del programa, las ediciones y los conjuntos listos no cambian por ello.\n• Envíe solo en la red indicada junto a la dirección: una transferencia en otra red puede perderse para siempre. Las transferencias en criptomonedas no se pueden revertir.\n• Es mejor copiar la dirección que escribirla a mano: seleccione la línea de abajo y cópiela.\n\n## Direcciones de las carteras\n\n@WALLETS@\n\n## También se puede ayudar sin dinero\n\n• Informe de un error o una molestia: una descripción detallada ayuda a corregirlo antes.\n• Proponga una mejora o comparta una cadena de plantilla que no se haya interpretado.\n• Hable del programa a quien pueda necesitarlo.",
+   "fr": "Le programme est libre et fonctionne entièrement sans aucun don. S’il vous a été utile et que vous souhaitez remercier l’auteur par « un café », vous pouvez envoyer n’importe quel montant en cryptomonnaie aux adresses ci-dessous.\n\n• Le don est volontaire et n’offre rien en retour : les fonctions du programme, les éditions et les ensembles prêts à l’emploi ne changent pas.\n• N’envoyez que sur le réseau indiqué à côté de l’adresse : un transfert sur un autre réseau peut être perdu définitivement. Les transferts de cryptomonnaie sont irréversibles.\n• Copiez l’adresse plutôt que de la taper à la main : sélectionnez la ligne ci-dessous et copiez-la.\n\n## Adresses des portefeuilles\n\n@WALLETS@\n\n## On peut aussi aider sans argent\n\n• Signalez une erreur ou une gêne : une description détaillée aide à la corriger plus vite.\n• Proposez une amélioration ou partagez une ligne de modèle qui n’a pas été reconnue.\n• Parlez du programme à ceux à qui il peut servir."
   }
  }
 }

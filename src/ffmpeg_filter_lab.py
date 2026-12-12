@@ -2947,6 +2947,10 @@ def _icon_defs():
             (P_line([(12 + 7.4 * math.cos(a * math.pi / 4), 12 + 7.4 * math.sin(a * math.pi / 4)),
                      (12 + 10.2 * math.cos(a * math.pi / 4), 12 + 10.2 * math.sin(a * math.pi / 4))], 3.4), ICON_DARK)
             for a in range(8)],
+        'coffee': [(P_rect(4, 9, 16, 20, 2.5), '#8d5524'),
+                   (P_rect(5.6, 10.6, 14.4, 18.4, 1.4), '#c68642'), (P_ring(17, 13.6, 3.0, 1.9, 270, 90), '#8d5524'),
+                   (P_rect(2.5, 20.4, 18, 22, 0.8), ICON_DARK),
+                   (P_line([(7, 7), (7, 3.5)], 1.4), ICON_GRAY), (P_line([(10, 7), (10, 3.5)], 1.4), ICON_GRAY), (P_line([(13, 7), (13, 4.5)], 1.4), ICON_GRAY)],
         'reset': [(P_ring(12, 12, 7.5, 2.6, 220, 500), ICON_ORANGE),
                   (P_poly((4.5, 3.0), (3.5, 11.2), (11.5, 8.2)), ICON_ORANGE)],
         'copy': [(P_rect(8.5, 2.5, 21, 16.5, 1.8), ICON_DARK), (P_rect(10.1, 4.1, 19.4, 14.9, 0.8), ICON_WHITE),
@@ -6476,7 +6480,7 @@ def lang_check(path=None):
         used = set(re.findall(r"\btr\('([^']+)'\)", src))
     except OSError:
         used = set()
-    used |= {'set.' + k for k in DEFAULT_SETTINGS if k not in ('language', 'heat_scheme', 'heat_brightness', 'heat_haze', 'mic_source')} | set(LV2_UNITS.values()) | {m[1] for m in VS_MODES} | {g for g, _f in SETTINGS_FIELDS} | {'noise.' + c for c in NOISE_COLORS} | {'vsw.heat_' + k for k in HEAT_ORDER} | {k for k in _TR if k.startswith(('manual.', 'pre.', 'vs2.', 'ref.', 'ms.', 'wrap.', 'gt.', 'mic.', 'ed.', 'pack.'))}
+    used |= {'set.' + k for k in DEFAULT_SETTINGS if k not in ('language', 'heat_scheme', 'heat_brightness', 'heat_haze', 'mic_source')} | set(LV2_UNITS.values()) | {m[1] for m in VS_MODES} | {g for g, _f in SETTINGS_FIELDS} | {'noise.' + c for c in NOISE_COLORS} | {'vsw.heat_' + k for k in HEAT_ORDER} | {k for k in _TR if k.startswith(('manual.', 'pre.', 'vs2.', 'ref.', 'ms.', 'wrap.', 'gt.', 'mic.', 'ed.', 'pack.', 'donate.'))}
     for key in sorted(used - set(_TR)):
         print(tr('langcheck.unknown') % key)
         bad += 1

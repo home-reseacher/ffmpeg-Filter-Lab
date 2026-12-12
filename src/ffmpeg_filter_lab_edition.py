@@ -13,6 +13,13 @@ import os
 
 BUILD_EDITION = "expert_plus"
 
+# Кнопка «На чашку кофе» и раздел 20 руководства: только в этих редакциях (в basic и expert — нет).
+DONATE_EDITIONS = ("extended", "expert_plus")
+DONATE = True          # сборка может выключить кнопку (Магазин): скрипты сборки подставляют False
+# Адреса криптокошельков: ((«Название и сеть», «адрес»), ...). Пока пусто — кнопка и раздел не показываются.
+# Пример: (("Bitcoin (BTC)", "bc1..."), ("USDT (TRC20)", "T..."))
+DONATE_WALLETS = (("Bitcoin (BTC)", "bc1q53855rh6af5ma7av3jhj5qmjadvg48s9ytap8q"), ("Etherium (ETH/USDT)", "0x0161a849ffa50a2659a5a591e407bcff657bfcb9"), ("Solana (Solana)", "3PMMwnzTJymvgeoxhPHh1fLJtudH3mi7dm76UeYWywjJ")")
+
 ORDER = ("basic", "extended", "expert", "expert_plus")
 FEATURE_MIN = {"bank": "extended", "graphs": "extended", "templates": "expert", "preset_pack": "expert_plus"}
 
@@ -32,6 +39,9 @@ class Edition:
     def has(self, feature):
         need = FEATURE_MIN.get(feature, "expert_plus")
         return ORDER.index(self.name) >= ORDER.index(need)
+
+    def donate(self):
+        return bool(DONATE and DONATE_WALLETS and self.name in DONATE_EDITIONS)
 
     def need(self, feature):
         return FEATURE_MIN.get(feature, "expert_plus")
