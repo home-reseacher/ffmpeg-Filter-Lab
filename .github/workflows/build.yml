@@ -31,9 +31,13 @@ on:
         description: Windows - ещё и MSIX для Microsoft Store (нужна галочка Windows)
         type: boolean
         default: false
+      release_tag:
+        description: "Тег релиза для публикации AppImage и Flatpak (например v1.0.0). Пусто - не публиковать. zip и MSIX в релиз не попадают"
+        type: string
+        default: ""
 
 permissions:
-  contents: read
+  contents: read      # задания сборки только читают; запись в релиз получает лишь задание publish ниже
 
 jobs:
   prepare:
@@ -194,3 +198,41 @@ jobs:
           name: windows-${{ matrix.edition }}
           path: windows/output/*
           if-no-files-found: error
+
+  # Публикация в релиз: только AppImage и Flatpak. Windows (zip и MSIX) остаются артефактами запуска и в релиз не попадают.
+  publish:
+    if: ${{ !cancelled() && inputs.release_tag != '' && !contains(needs.*.result, 'failure') && (needs.appimage.result == 'success' || needs.flatpak.result == 'success') }}
+    needs: [appimage, flatpak]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4.1.8
+        with:
+          pattern: appimage-*
+          path: dist
+          merge-multiple: true
+
+      - uses: actions/download-artifact@v4.1.8
+        with:
+          pattern: flatpak-*
+          path: dist
+          merge-multiple: true
+
+      - name: Контрольные суммы
+        working-directory: dist
+        run: |
+          ls -l
+          sha256sum *.AppImage *.flatpak > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Выпуск релиза
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag }}
+        run: |
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$TAG" \
+              --notes "AppImage и Flatpak. Контрольные суммы - в SHA256SUMS.txt."
+          fi
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber dist/*
