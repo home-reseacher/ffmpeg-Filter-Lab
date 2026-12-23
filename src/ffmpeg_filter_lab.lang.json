@@ -5832,6 +5832,646 @@
    "de": "ffmpeg Filter Lab ist freie Software. Der Quellcode ist offen und unter dieser Adresse verfügbar (Zeile markieren und kopieren):\n\n    @SOURCE@\n\nDort können Sie auch einen Fehler melden, eine Verbesserung vorschlagen und die Lizenzdatei finden.\n\nDas Paket kann ffmpeg enthalten: ein eigenständiges freies Programm mit eigener Lizenz und eigenem Quellcode, verfügbar auf ffmpeg.org.",
    "es": "ffmpeg Filter Lab es software libre. Su código fuente es abierto y está disponible en esta dirección (seleccione la línea y cópiela):\n\n    @SOURCE@\n\nAllí también puede informar de un error, proponer una mejora y encontrar el archivo de licencia.\n\nEl paquete puede incluir ffmpeg: es un programa libre independiente, con su propia licencia y código fuente, disponible en ffmpeg.org.",
    "fr": "ffmpeg Filter Lab est un logiciel libre. Son code source est ouvert et disponible à cette adresse (sélectionnez la ligne et copiez-la) :\n\n    @SOURCE@\n\nVous pouvez aussi y signaler une erreur, proposer une amélioration et trouver le fichier de licence.\n\nLe paquet peut inclure ffmpeg : c’est un programme libre distinct, avec sa propre licence et son propre code source, disponible sur ffmpeg.org."
+  },
+  "prs.p.1": {
+   "ru": "Речь / Подкаст / Voice-over part 1",
+   "en": "Speech / Podcast / Voice-over, part 1",
+   "uk": "Мовлення / Подкаст / Озвучення, частина 1",
+   "de": "Sprache / Podcast / Voice-over, Teil 1",
+   "es": "Voz / Pódcast / Locución, parte 1",
+   "fr": "Voix / Podcast / Voix off, partie 1"
+  },
+  "prs.p.2": {
+   "ru": "Речь / Подкаст / Voice-over part 2",
+   "en": "Speech / Podcast / Voice-over, part 2",
+   "uk": "Мовлення / Подкаст / Озвучення, частина 2",
+   "de": "Sprache / Podcast / Voice-over, Teil 2",
+   "es": "Voz / Pódcast / Locución, parte 2",
+   "fr": "Voix / Podcast / Voix off, partie 2"
+  },
+  "prs.p.3": {
+   "ru": "Мастеринг / Финальная обработка part 1",
+   "en": "Mastering / Final processing, part 1",
+   "uk": "Мастеринг / Фінальна обробка, частина 1",
+   "de": "Mastering / Endbearbeitung, Teil 1",
+   "es": "Masterización / Procesado final, parte 1",
+   "fr": "Mastering / Traitement final, partie 1"
+  },
+  "prs.p.4": {
+   "ru": "Мастеринг / Финальная обработка part 2",
+   "en": "Mastering / Final processing, part 2",
+   "uk": "Мастеринг / Фінальна обробка, частина 2",
+   "de": "Mastering / Endbearbeitung, Teil 2",
+   "es": "Masterización / Procesado final, parte 2",
+   "fr": "Mastering / Traitement final, partie 2"
+  },
+  "prs.p.5": {
+   "ru": "Коррекция проблем part 1",
+   "en": "Problem correction, part 1",
+   "uk": "Виправлення проблем, частина 1",
+   "de": "Problembehebung, Teil 1",
+   "es": "Corrección de problemas, parte 1",
+   "fr": "Correction de problèmes, partie 1"
+  },
+  "prs.p.6": {
+   "ru": "Коррекция проблем part 2",
+   "en": "Problem correction, part 2",
+   "uk": "Виправлення проблем, частина 2",
+   "de": "Problembehebung, Teil 2",
+   "es": "Corrección de problemas, parte 2",
+   "fr": "Correction de problèmes, partie 2"
+  },
+  "prs.p.7": {
+   "ru": "Жанровые / Стилистические",
+   "en": "Genre / Stylistic",
+   "uk": "Жанрові / Стилістичні",
+   "de": "Genre / Stilistisch",
+   "es": "De género / Estilísticos",
+   "fr": "Genres / Stylistiques"
+  },
+  "prs.p.8": {
+   "ru": "Инструменты part 1",
+   "en": "Instruments, part 1",
+   "uk": "Інструменти, частина 1",
+   "de": "Instrumente, Teil 1",
+   "es": "Instrumentos, parte 1",
+   "fr": "Instruments, partie 1"
+  },
+  "prs.p.9": {
+   "ru": "Инструменты part 2",
+   "en": "Instruments, part 2",
+   "uk": "Інструменти, частина 2",
+   "de": "Instrumente, Teil 2",
+   "es": "Instrumentos, parte 2",
+   "fr": "Instruments, partie 2"
+  },
+  "prs.p.10": {
+   "ru": "Пространство и глубина",
+   "en": "Space and depth",
+   "uk": "Простір і глибина",
+   "de": "Raum und Tiefe",
+   "es": "Espacio y profundidad",
+   "fr": "Espace et profondeur"
+  },
+  "prs.p.11": {
+   "ru": "Технические / Утилитарные part 1",
+   "en": "Technical / Utility, part 1",
+   "uk": "Технічні / Утилітарні, частина 1",
+   "de": "Technisch / Hilfsmittel, Teil 1",
+   "es": "Técnicos / Utilidades, parte 1",
+   "fr": "Techniques / Utilitaires, partie 1"
+  },
+  "prs.p.12": {
+   "ru": "Технические / Утилитарные part 2",
+   "en": "Technical / Utility, part 2",
+   "uk": "Технічні / Утилітарні, частина 2",
+   "de": "Technisch / Hilfsmittel, Teil 2",
+   "es": "Técnicos / Utilidades, parte 2",
+   "fr": "Techniques / Utilitaires, partie 2"
+  },
+  "prs.p.13": {
+   "ru": "Восстановление и очистка",
+   "en": "Restoration and cleanup",
+   "uk": "Відновлення й очищення",
+   "de": "Restaurierung und Bereinigung",
+   "es": "Restauración y limpieza",
+   "fr": "Restauration et nettoyage"
+  },
+  "prs.p.14": {
+   "ru": "Специальные / Творческие",
+   "en": "Special / Creative",
+   "uk": "Спеціальні / Творчі",
+   "de": "Spezial / Kreativ",
+   "es": "Especiales / Creativos",
+   "fr": "Spéciaux / Créatifs"
+  },
+  "prs.p.15": {
+   "ru": "My presets",
+   "en": "My presets",
+   "uk": "Мої пресети",
+   "de": "Meine Presets",
+   "es": "Mis presets",
+   "fr": "Mes préréglages"
+  },
+  "prs.d.1": {
+   "ru": "(лёгкий подъём 3–5 кГц + воздух)\nЛёгкое присутствие + воздух. Хорошо для вокала и подкастов.",
+   "en": "(light boost at 3–5 kHz + air)\nLight presence + air. Good for vocals and podcasts.",
+   "uk": "(легкий підйом 3–5 кГц + повітря)\nЛегка присутність + повітря. Добре для вокалу й подкастів.",
+   "de": "(leichte Anhebung bei 3–5 kHz + Luft)\nLeichte Präsenz + Luft. Gut für Gesang und Podcasts.",
+   "es": "(ligero realce de 3–5 kHz + aire)\nPresencia ligera + aire. Bueno para voces y pódcasts.",
+   "fr": "(léger gain à 3–5 kHz + air)\nLégère présence + air. Convient aux voix et aux podcasts."
+  },
+  "prs.d.2": {
+   "ru": "(вырезание мути 200–400 Гц + присутствие)",
+   "en": "(cutting mud at 200–400 Hz + presence)",
+   "uk": "(вирізання каламутності 200–400 Гц + присутність)",
+   "de": "(Entfernen von Matsch bei 200–400 Hz + Präsenz)",
+   "es": "(recorte del barro en 200–400 Hz + presencia)",
+   "fr": "(atténuation du flou à 200–400 Hz + présence)"
+  },
+  "prs.d.3": {
+   "ru": "(мягкий срез 6–9 кГц)\nПростой и рабочий. Для более качественного деэссера лучше LV2",
+   "en": "(soft cut at 6–9 kHz)\nSimple and works well. For a better de-esser, prefer LV2",
+   "uk": "(м’який зріз 6–9 кГц)\nПростий і робочий. Для якіснішого де-ессера краще LV2",
+   "de": "(sanfte Absenkung bei 6–9 kHz)\nEinfach und brauchbar. Für einen besseren De-Esser ist LV2 vorzuziehen",
+   "es": "(recorte suave en 6–9 kHz)\nSencillo y eficaz. Para un de-esser de más calidad es mejor LV2",
+   "fr": "(coupure douce à 6–9 kHz)\nSimple et efficace. Pour un meilleur dé-esseur, préférez LV2"
+  },
+  "prs.d.4": {
+   "ru": "(подъём низа + срез жёсткости)",
+   "en": "(low-end boost + harshness cut)",
+   "uk": "(підйом низу + зріз різкості)",
+   "de": "(Anhebung der Tiefen + Absenkung der Schärfe)",
+   "es": "(realce de graves + recorte de dureza)",
+   "fr": "(renfort des graves + atténuation de la dureté)"
+  },
+  "prs.d.5": {
+   "ru": "(акцент на 10–14 кГц)",
+   "en": "(emphasis at 10–14 kHz)",
+   "uk": "(акцент на 10–14 кГц)",
+   "de": "(Betonung bei 10–14 kHz)",
+   "es": "(énfasis en 10–14 kHz)",
+   "fr": "(accent à 10–14 kHz)"
+  },
+  "prs.d.6": {
+   "ru": "(узкий вырез 400–800 Гц)",
+   "en": "(narrow cut at 400–800 Hz)",
+   "uk": "(вузький виріз 400–800 Гц)",
+   "de": "(schmale Absenkung bei 400–800 Hz)",
+   "es": "(corte estrecho en 400–800 Hz)",
+   "fr": "(coupure étroite à 400–800 Hz)"
+  },
+  "prs.d.9": {
+   "ru": "(плотный, разборчивый)",
+   "en": "(dense, intelligible)",
+   "uk": "(щільний, розбірливий)",
+   "de": "(dicht, gut verständlich)",
+   "es": "(denso, inteligible)",
+   "fr": "(dense, intelligible)"
+  },
+  "prs.d.10": {
+   "ru": "(сильная фильтрация)",
+   "en": "(heavy filtering)",
+   "uk": "(сильна фільтрація)",
+   "de": "(starke Filterung)",
+   "es": "(filtrado intenso)",
+   "fr": "(filtrage marqué)"
+  },
+  "prs.d.13": {
+   "ru": "(имитация расстояния)",
+   "en": "(simulates distance)",
+   "uk": "(імітація відстані)",
+   "de": "(simuliert Entfernung)",
+   "es": "(simula distancia)",
+   "fr": "(simule la distance)"
+  },
+  "prs.d.17": {
+   "ru": "Более мягкий (универсальный):",
+   "en": "Softer (all-round):",
+   "uk": "М’якіший (універсальний):",
+   "de": "Weicher (universell):",
+   "es": "Más suave (universal):",
+   "fr": "Plus doux (polyvalent) :"
+  },
+  "prs.d.18": {
+   "ru": "Более агрессивный (максимальная разборчивость)",
+   "en": "More aggressive (maximum intelligibility)",
+   "uk": "Агресивніший (максимальна розбірливість)",
+   "de": "Aggressiver (maximale Verständlichkeit)",
+   "es": "Más agresivo (máxima inteligibilidad)",
+   "fr": "Plus agressif (intelligibilité maximale)"
+  },
+  "prs.d.19": {
+   "ru": "С лёгким воздухом (если запись слишком глухая)",
+   "en": "With light air (if the recording is too dull)",
+   "uk": "З легким повітрям (якщо запис надто глухий)",
+   "de": "Mit leichter Luft (wenn die Aufnahme zu dumpf ist)",
+   "es": "Con un poco de aire (si la grabación suena demasiado apagada)",
+   "fr": "Avec un peu d’air (si l’enregistrement est trop sourd)"
+  },
+  "prs.d.22": {
+   "ru": "мягкий high-pass + низкий shelf",
+   "en": "soft high-pass + low shelf",
+   "uk": "м’який high-pass + низький shelf",
+   "de": "sanfter Hochpass + tiefer Shelf",
+   "es": "high-pass suave + shelf de graves",
+   "fr": "passe-haut doux + shelf grave"
+  },
+  "prs.d.23": {
+   "ru": "Более мягкий (почти незаметный)",
+   "en": "Softer (almost unnoticeable)",
+   "uk": "М’якіший (майже непомітний)",
+   "de": "Weicher (kaum hörbar)",
+   "es": "Más suave (casi imperceptible)",
+   "fr": "Plus doux (presque imperceptible)"
+  },
+  "prs.d.24": {
+   "ru": "Более решительный (когда шума много)",
+   "en": "More decisive (when there is a lot of noise)",
+   "uk": "Рішучіший (коли шуму багато)",
+   "de": "Entschlossener (bei viel Rauschen)",
+   "es": "Más decidido (cuando hay mucho ruido)",
+   "fr": "Plus déterminé (quand il y a beaucoup de bruit)"
+  },
+  "prs.d.25": {
+   "ru": "Только high-pass (если shelf не нужен)",
+   "en": "High-pass only (if the shelf is not needed)",
+   "uk": "Лише high-pass (якщо shelf не потрібен)",
+   "de": "Nur Hochpass (wenn der Shelf nicht nötig ist)",
+   "es": "Solo high-pass (si no se necesita el shelf)",
+   "fr": "Passe-haut seul (si le shelf est inutile)"
+  },
+  "prs.d.26": {
+   "ru": "жёсткий high-pass 80–100 Гц",
+   "en": "hard high-pass at 80–100 Hz",
+   "uk": "жорсткий high-pass 80–100 Гц",
+   "de": "harter Hochpass bei 80–100 Hz",
+   "es": "high-pass duro en 80–100 Hz",
+   "fr": "passe-haut ferme à 80–100 Hz"
+  },
+  "prs.d.27": {
+   "ru": "Чистый контроль сибилянтов (S, SH, T, CH) без «шепелявости»",
+   "en": "Clean control of sibilants (S, SH, T, CH) without lisping",
+   "uk": "Чистий контроль сибілянтів (С, Ш, Т, Ч) без «шепелявості»",
+   "de": "Saubere Kontrolle der Zischlaute (S, SCH, T, CH) ohne Lispeln",
+   "es": "Control limpio de sibilantes (S, SH, T, CH) sin ceceo",
+   "fr": "Contrôle net des sifflantes (S, CH, T) sans zozotement"
+  },
+  "prs.d.28": {
+   "ru": "Чистый контроль сибилянтов (S, SH, T, CH) без «шепелявости»",
+   "en": "Clean control of sibilants (S, SH, T, CH) without lisping",
+   "uk": "Чистий контроль сибілянтів (С, Ш, Т, Ч) без «шепелявості»",
+   "de": "Saubere Kontrolle der Zischlaute (S, SCH, T, CH) ohne Lispeln",
+   "es": "Control limpio de sibilantes (S, SH, T, CH) sin ceceo",
+   "fr": "Contrôle net des sifflantes (S, CH, T) sans zozotement"
+  },
+  "prs.d.36": {
+   "ru": "очень мягкое выравнивание",
+   "en": "very gentle leveling",
+   "uk": "дуже м’яке вирівнювання",
+   "de": "sehr sanfter Ausgleich",
+   "es": "nivelación muy suave",
+   "fr": "égalisation très douce"
+  },
+  "prs.d.38": {
+   "ru": "подготовка под -14 LUFS \nРекомендуемый однопроходный вариант (быстро и достаточно точно)",
+   "en": "preparation for -14 LUFS\nRecommended single-pass option (fast and accurate enough)",
+   "uk": "підготовка під -14 LUFS\nРекомендований однопрохідний варіант (швидко й досить точно)",
+   "de": "Vorbereitung auf -14 LUFS\nEmpfohlene Ein-Pass-Variante (schnell und ausreichend genau)",
+   "es": "preparación para -14 LUFS\nOpción recomendada de una sola pasada (rápida y suficientemente precisa)",
+   "fr": "préparation pour -14 LUFS\nVariante recommandée en une passe (rapide et assez précise)"
+  },
+  "prs.d.39": {
+   "ru": "Более качественный двухпроходный (рекомендую для финальных мастеров)\n2-й проход (подставь измеренные значения\nloudnorm=I=-14:TP=-1.5:LRA=11:measured_I=XXX:measured_TP=XXX:measured_LRA=XXX:measured_thresh=XXX:offset=XXX:linear=true",
+   "en": "Higher-quality two-pass option (recommended for final masters)\n2nd pass (insert the measured values\nloudnorm=I=-14:TP=-1.5:LRA=11:measured_I=XXX:measured_TP=XXX:measured_LRA=XXX:measured_thresh=XXX:offset=XXX:linear=true",
+   "uk": "Якісніший двопрохідний варіант (рекомендую для фінальних мастерів)\n2-й прохід (підстав виміряні значення\nloudnorm=I=-14:TP=-1.5:LRA=11:measured_I=XXX:measured_TP=XXX:measured_LRA=XXX:measured_thresh=XXX:offset=XXX:linear=true",
+   "de": "Hochwertigere Zwei-Pass-Variante (empfohlen für finale Master)\n2. Durchlauf (gemessene Werte einsetzen\nloudnorm=I=-14:TP=-1.5:LRA=11:measured_I=XXX:measured_TP=XXX:measured_LRA=XXX:measured_thresh=XXX:offset=XXX:linear=true",
+   "es": "Opción de dos pasadas de mayor calidad (recomendada para másters finales)\n2.ª pasada (sustituya los valores medidos\nloudnorm=I=-14:TP=-1.5:LRA=11:measured_I=XXX:measured_TP=XXX:measured_LRA=XXX:measured_thresh=XXX:offset=XXX:linear=true",
+   "fr": "Variante en deux passes de meilleure qualité (recommandée pour les masters finaux)\n2e passe (insérez les valeurs mesurées\nloudnorm=I=-14:TP=-1.5:LRA=11:measured_I=XXX:measured_TP=XXX:measured_LRA=XXX:measured_thresh=XXX:offset=XXX:linear=true"
+  },
+  "prs.d.40": {
+   "ru": "мягкий спад верхов + лёгкий подъём низа",
+   "en": "soft roll-off of the highs + slight low-end boost",
+   "uk": "м’який спад верхів + легкий підйом низу",
+   "de": "sanfter Höhenabfall + leichte Anhebung der Tiefen",
+   "es": "caída suave de agudos + ligero realce de graves",
+   "fr": "atténuation douce des aigus + léger renfort des graves"
+  },
+  "prs.d.41": {
+   "ru": "Вариант чуть более «грязный» (с лёгкой сатурацией)",
+   "en": "A slightly dirtier variant (with light saturation)",
+   "uk": "Трохи «брудніший» варіант (з легкою сатурацією)",
+   "de": "Etwas «schmutzigere» Variante (mit leichter Sättigung)",
+   "es": "Variante algo más «sucia» (con ligera saturación)",
+   "fr": "Variante un peu plus « sale » (avec une légère saturation)"
+  },
+  "prs.d.42": {
+   "ru": "через фильтры + мягкое ограничение характера",
+   "en": "through filters + soft limiting of the character",
+   "uk": "через фільтри + м’яке обмеження характеру",
+   "de": "über Filter + sanfte Begrenzung des Charakters",
+   "es": "mediante filtros + limitación suave del carácter",
+   "fr": "par filtres + limitation douce du caractère"
+  },
+  "prs.d.43": {
+   "ru": "Более выраженный tape-характер",
+   "en": "A more pronounced tape character",
+   "uk": "Виразніший tape-характер",
+   "de": "Ausgeprägterer Tape-Charakter",
+   "es": "Carácter de cinta más marcado",
+   "fr": "Caractère bande plus prononcé"
+  },
+  "prs.d.48": {
+   "ru": "для электроники / эмбиента",
+   "en": "for electronic / ambient music",
+   "uk": "для електроніки / ембієнту",
+   "de": "für Elektronik / Ambient",
+   "es": "para electrónica / ambient",
+   "fr": "pour l’électronique / l’ambient"
+  },
+  "prs.d.50": {
+   "ru": "акцент на 50–80 Гц и 3–5 кГц",
+   "en": "emphasis at 50–80 Hz and 3–5 kHz",
+   "uk": "акцент на 50–80 Гц і 3–5 кГц",
+   "de": "Betonung bei 50–80 Hz und 3–5 kHz",
+   "es": "énfasis en 50–80 Hz y 3–5 kHz",
+   "fr": "accent à 50–80 Hz et 3–5 kHz"
+  },
+  "prs.d.51": {
+   "ru": "Более агрессивный клубный вариант (ещё больше низа и «удара»)",
+   "en": "A more aggressive club variant (even more low end and “punch”)",
+   "uk": "Агресивніший клубний варіант (ще більше низу й «удару»)",
+   "de": "Aggressivere Club-Variante (noch mehr Tiefbass und «Punch»)",
+   "es": "Variante de club más agresiva (aún más graves y «pegada»)",
+   "fr": "Variante club plus agressive (encore plus de graves et de « punch »)"
+  },
+  "prs.d.53": {
+   "ru": "Ещё более прозрачный и «воздушный» вариант",
+   "en": "An even more transparent and “airy” variant",
+   "uk": "Ще прозоріший і «повітряний» варіант",
+   "de": "Noch transparentere und «luftigere» Variante",
+   "es": "Variante aún más transparente y «aireada»",
+   "fr": "Variante encore plus transparente et « aérienne »"
+  },
+  "prs.d.54": {
+   "ru": "восстановление динамики восприятия",
+   "en": "restoring perceived dynamics",
+   "uk": "відновлення динаміки сприйняття",
+   "de": "Wiederherstellung der wahrgenommenen Dynamik",
+   "es": "recuperación de la dinámica percibida",
+   "fr": "restauration de la dynamique perçue"
+  },
+  "prs.d.55": {
+   "ru": "Более сильный «разжимающий» эффект (для очень пережатых треков)",
+   "en": "A stronger “uncompressing” effect (for heavily over-compressed tracks)",
+   "uk": "Сильніший «розтискаючий» ефект (для дуже пережатих треків)",
+   "de": "Stärkerer «Entkomprimierungs»-Effekt (für stark überkomprimierte Titel)",
+   "es": "Efecto «descompresor» más fuerte (para temas muy sobrecomprimidos)",
+   "fr": "Effet « décompresseur » plus fort (pour les morceaux très compressés)"
+  },
+  "prs.d.56": {
+   "ru": "200–500 Гц",
+   "en": "200–500 Hz",
+   "uk": "200–500 Гц",
+   "de": "200–500 Hz",
+   "es": "200–500 Hz",
+   "fr": "200–500 Hz"
+  },
+  "prs.d.58": {
+   "ru": "2–4 кГц",
+   "en": "2–4 kHz",
+   "uk": "2–4 кГц",
+   "de": "2–4 kHz",
+   "es": "2–4 kHz",
+   "fr": "2–4 kHz"
+  },
+  "prs.d.63": {
+   "ru": "Жёсткий вариант (для сильно загрязнённых записей)",
+   "en": "Hard variant (for heavily contaminated recordings)",
+   "uk": "Жорсткий варіант (для сильно забруднених записів)",
+   "de": "Harte Variante (für stark verunreinigte Aufnahmen)",
+   "es": "Variante dura (para grabaciones muy contaminadas)",
+   "fr": "Variante ferme (pour les enregistrements très pollués)"
+  },
+  "prs.d.65": {
+   "ru": "Более сильный",
+   "en": "Stronger",
+   "uk": "Сильніший",
+   "de": "Stärker",
+   "es": "Más fuerte",
+   "fr": "Plus fort"
+  },
+  "prs.d.66": {
+   "ru": "узкий notch",
+   "en": "narrow notch",
+   "uk": "вузький notch",
+   "de": "schmaler Notch",
+   "es": "notch estrecho",
+   "fr": "notch étroit"
+  },
+  "prs.d.67": {
+   "ru": "коробка / гулкость",
+   "en": "boxiness / boominess",
+   "uk": "коробка / гулкість",
+   "de": "Kastigkeit / Dröhnen",
+   "es": "caja / retumbo",
+   "fr": "effet de boîte / résonance"
+  },
+  "prs.d.68": {
+   "ru": "резкость / «носовость»",
+   "en": "harshness / nasal tone",
+   "uk": "різкість / «носовість»",
+   "de": "Schärfe / Nasalität",
+   "es": "dureza / sonido nasal",
+   "fr": "dureté / son nasillard"
+  },
+  "prs.d.69": {
+   "ru": "резкий призвук",
+   "en": "harsh overtone",
+   "uk": "різкий присмак",
+   "de": "scharfer Beiklang",
+   "es": "tono áspero",
+   "fr": "timbre strident"
+  },
+  "prs.d.70": {
+   "ru": "очень узкий",
+   "en": "very narrow",
+   "uk": "дуже вузький",
+   "de": "sehr schmal",
+   "es": "muy estrecho",
+   "fr": "très étroit"
+  },
+  "prs.d.71": {
+   "ru": "Вариант с двумя частотами (часто feedback бывает на нескольких)",
+   "en": "A variant with two frequencies (feedback often occurs at several)",
+   "uk": "Варіант із двома частотами (часто feedback буває на кількох)",
+   "de": "Variante mit zwei Frequenzen (Rückkopplung tritt oft bei mehreren auf)",
+   "es": "Variante con dos frecuencias (el feedback suele aparecer en varias)",
+   "fr": "Variante à deux fréquences (le larsen apparaît souvent sur plusieurs)"
+  },
+  "prs.d.73": {
+   "ru": "Более агрессивный вариант",
+   "en": "A more aggressive variant",
+   "uk": "Агресивніший варіант",
+   "de": "Aggressivere Variante",
+   "es": "Variante más agresiva",
+   "fr": "Variante plus agressive"
+  },
+  "prs.d.74": {
+   "ru": "мягкая коррекция гребенчатости",
+   "en": "gentle correction of comb filtering",
+   "uk": "м’яка корекція гребінчастості",
+   "de": "sanfte Korrektur von Kammfiltereffekten",
+   "es": "corrección suave del filtrado en peine",
+   "fr": "correction douce du filtrage en peigne"
+  },
+  "prs.d.75": {
+   "ru": "Более мягкий и прозрачный вариант",
+   "en": "A softer and more transparent variant",
+   "uk": "М’якіший і прозоріший варіант",
+   "de": "Weichere und transparentere Variante",
+   "es": "Variante más suave y transparente",
+   "fr": "Variante plus douce et plus transparente"
+  },
+  "prs.d.79": {
+   "ru": "середина + верхняя середина",
+   "en": "mids + upper mids",
+   "uk": "середина + верхня середина",
+   "de": "Mitten + obere Mitten",
+   "es": "medios + medios altos",
+   "fr": "médiums + haut-médiums"
+  },
+  "prs.d.88": {
+   "ru": "корпус + атака",
+   "en": "body + attack",
+   "uk": "корпус + атака",
+   "de": "Körper + Attack",
+   "es": "cuerpo + ataque",
+   "fr": "corps + attaque"
+  },
+  "prs.d.101": {
+   "ru": "имитация более близкого источника",
+   "en": "simulates a closer source",
+   "uk": "імітація ближчого джерела",
+   "de": "simuliert eine näher gelegene Quelle",
+   "es": "simula una fuente más cercana",
+   "fr": "simule une source plus proche"
+  },
+  "prs.d.102": {
+   "ru": "имитация расстояния",
+   "en": "simulates distance",
+   "uk": "імітація відстані",
+   "de": "simuliert Entfernung",
+   "es": "simula distancia",
+   "fr": "simule la distance"
+  },
+  "prs.d.104": {
+   "ru": "через фазовые/гребенчатые приёмы осторожно",
+   "en": "through phase/comb tricks, use with care",
+   "uk": "через фазові/гребінчасті прийоми, обережно",
+   "de": "über Phasen-/Kammfiltertricks, mit Vorsicht",
+   "es": "mediante trucos de fase/peine, con cuidado",
+   "fr": "par des procédés de phase/peigne, avec précaution"
+  },
+  "prs.d.105": {
+   "ru": "с лёгким Haas-эффектом (более широкий, но проверяй в моно)",
+   "en": "with a light Haas effect (wider, but check in mono)",
+   "uk": "з легким Haas-ефектом (ширший, але перевіряй у моно)",
+   "de": "mit leichtem Haas-Effekt (breiter, aber in Mono prüfen)",
+   "es": "con un ligero efecto Haas (más ancho, pero compruebe en mono)",
+   "fr": "avec un léger effet Haas (plus large, mais vérifiez en mono)"
+  },
+  "prs.d.108": {
+   "ru": "если используешь mid-side фильтры\nКлассический подход через stereotools + раздельный EQ",
+   "en": "if you use mid-side filters\nClassic approach via stereotools + separate EQ",
+   "uk": "якщо використовуєш mid-side фільтри\nКласичний підхід через stereotools + окремий EQ",
+   "de": "wenn Sie Mid-Side-Filter verwenden\nKlassischer Ansatz über stereotools + getrennten EQ",
+   "es": "si usa filtros mid-side\nEnfoque clásico con stereotools + EQ por separado",
+   "fr": "si vous utilisez des filtres mid-side\nApproche classique via stereotools + EQ séparé"
+  },
+  "prs.d.109": {
+   "ru": "Более точный и контролируемый вариант (рекомендуется)",
+   "en": "A more precise and controlled variant (recommended)",
+   "uk": "Точніший і контрольованіший варіант (рекомендується)",
+   "de": "Präzisere und kontrolliertere Variante (empfohlen)",
+   "es": "Variante más precisa y controlada (recomendada)",
+   "fr": "Variante plus précise et mieux maîtrisée (recommandée)"
+  },
+  "prs.d.112": {
+   "ru": "речь",
+   "en": "speech",
+   "uk": "мовлення",
+   "de": "Sprache",
+   "es": "voz hablada",
+   "fr": "parole"
+  },
+  "prs.d.113": {
+   "ru": "анти-алиасинг / смягчение",
+   "en": "anti-aliasing / softening",
+   "uk": "анти-аліасинг / пом’якшення",
+   "de": "Anti-Aliasing / Weichzeichnung",
+   "es": "antialiasing / suavizado",
+   "fr": "anticrénelage / adoucissement"
+  },
+  "prs.d.115": {
+   "ru": "ло-фай / телефон",
+   "en": "lo-fi / telephone",
+   "uk": "ло-фай / телефон",
+   "de": "Lo-Fi / Telefon",
+   "es": "lo-fi / teléfono",
+   "fr": "lo-fi / téléphone"
+  },
+  "prs.d.116": {
+   "ru": "Сильный ло-фай / телефонный эффект",
+   "en": "Strong lo-fi / telephone effect",
+   "uk": "Сильний ло-фай / телефонний ефект",
+   "de": "Starker Lo-Fi- / Telefoneffekt",
+   "es": "Efecto lo-fi / telefónico intenso",
+   "fr": "Effet lo-fi / téléphone prononcé"
+  },
+  "prs.d.118": {
+   "ru": "Вариант на ослабление",
+   "en": "Attenuating variant",
+   "uk": "Варіант на послаблення",
+   "de": "Variante zur Abschwächung",
+   "es": "Variante de atenuación",
+   "fr": "Variante d’atténuation"
+  },
+  "prs.d.121": {
+   "ru": "минимально фазовые варианты",
+   "en": "minimum-phase variants",
+   "uk": "мінімально фазові варіанти",
+   "de": "Minimalphasen-Varianten",
+   "es": "variantes de fase mínima",
+   "fr": "variantes à phase minimale"
+  },
+  "prs.d.122": {
+   "ru": "Для low-pass",
+   "en": "For low-pass",
+   "uk": "Для low-pass",
+   "de": "Für Tiefpass",
+   "es": "Para low-pass",
+   "fr": "Pour le passe-bas"
+  },
+  "prs.d.127": {
+   "ru": "через фильтры",
+   "en": "through filters",
+   "uk": "через фільтри",
+   "de": "über Filter",
+   "es": "mediante filtros",
+   "fr": "par filtres"
+  },
+  "prs.d.130": {
+   "ru": "частотная маскировка",
+   "en": "frequency masking",
+   "uk": "частотне маскування",
+   "de": "Frequenzmaskierung",
+   "es": "enmascaramiento de frecuencias",
+   "fr": "masquage fréquentiel"
+  },
+  "prs.d.131": {
+   "ru": "для маскировки короткими отражениями",
+   "en": "for masking with short reflections",
+   "uk": "для маскування короткими відбиттями",
+   "de": "zur Maskierung mit kurzen Reflexionen",
+   "es": "para enmascarar con reflexiones cortas",
+   "fr": "pour masquer avec de courtes réflexions"
+  },
+  "prs.d.136": {
+   "ru": "психоакустическая компенсация",
+   "en": "psychoacoustic compensation",
+   "uk": "психоакустична компенсація",
+   "de": "psychoakustische Kompensation",
+   "es": "compensación psicoacústica",
+   "fr": "compensation psychoacoustique"
+  },
+  "prs.d.148": {
+   "ru": "через сильные полки и срезы",
+   "en": "through strong shelves and cuts",
+   "uk": "через сильні полки та зрізи",
+   "de": "über starke Shelves und Absenkungen",
+   "es": "mediante shelves y recortes fuertes",
+   "fr": "par de forts shelves et coupures"
   }
  }
 }

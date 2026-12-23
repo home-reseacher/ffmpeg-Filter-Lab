@@ -927,7 +927,7 @@ class BankPicker(QDialog):
                 p = st.items[self.ids[i]]
                 b.setText(p['alias'])
                 b.setEnabled(True)
-                b.setToolTip(p['alias'] + ('\n' + p['desc'] if p['desc'] else ''))
+                b.setToolTip(p['alias'] + ('\n' + core.loc(p['desc']) if p['desc'] else ''))
                 b.setStyleSheet(button_css(core.lighten(col, 0.55), '#111111'))
             else:
                 b.setText('')
@@ -1195,7 +1195,7 @@ class FavoritesPanel(QWidget):
             if pid:
                 p = st.items[pid]
                 b.set_look('%d. %s' % (i + 1, p['alias']), base, core.TEXT_COLOR or btn_text())
-                b.setToolTip(p['alias'] + ('\n' + p['desc'] if p['desc'] else '') + '\n' + tr('pre.fav_hint'))
+                b.setToolTip(p['alias'] + ('\n' + core.loc(p['desc']) if p['desc'] else '') + '\n' + tr('pre.fav_hint'))
             else:
                 b.set_look('%d. %s' % (i + 1, tr('pre.fav_empty')), base, core.HINT_COLOR)
                 b.setToolTip(tr('pre.fav_tip_empty'))
@@ -1521,7 +1521,7 @@ class PresetsWindow(QWidget):
             if pid:
                 p = st.items[pid]
                 b.set_look(p['alias'], core.lighten(col, 0.55), '#111111')
-                b.setToolTip(p['alias'] + ('\n' + p['desc'] if p['desc'] else '') + '\n' + tr('pre.fav_hint'))
+                b.setToolTip(p['alias'] + ('\n' + core.loc(p['desc']) if p['desc'] else '') + '\n' + tr('pre.fav_hint'))
             else:
                 b.set_look(tr('pre.fav_empty'), base, core.HINT_COLOR)
                 b.setToolTip(tr('pre.cell_tip_empty'))
@@ -1572,9 +1572,9 @@ class PresetsWindow(QWidget):
         for pid in st.ids():
             p = st.items[pid]
             pl = core.place_name(p['kind'], p['slot'])
-            if q and q not in (p['alias'] + ' ' + p['desc'] + ' ' + pl).lower():
+            if q and q not in (p['alias'] + ' ' + core.loc(p['desc']) + ' ' + pl).lower():
                 continue
-            it = QTreeWidgetItem([str(pid), p['alias'], pl, p['desc'].replace('\n', ' ')])
+            it = QTreeWidgetItem([str(pid), p['alias'], pl, core.loc(p['desc']).replace('\n', ' ')])
             it.setData(0, Qt.ItemDataRole.UserRole, pid)
             it.setTextAlignment(0, Qt.AlignmentFlag.AlignCenter)
             self.tree.addTopLevelItem(it)
@@ -1593,7 +1593,7 @@ class PresetsWindow(QWidget):
         self.msg.setText('')
         p = self.st.items.get(pid)
         self.alias.setText(p['alias'] if p else '')
-        self.desc.setPlainText(p['desc'] if p else '')
+        self.desc.setPlainText(core.loc(p['desc']) if p else '')
         self.chain.setPlainText(core.preset_text(p) if p else '')
         if p:
             self.place.setCurrentText(core.place_name(p['kind'], p['slot']))
@@ -3499,7 +3499,7 @@ class MainWindow(QMainWindow):
             b.setStyleSheet(button_css(core.BELT_ON_BG if on else base, fg, sunken=on))
             if pid:
                 p = self.cstore.items[pid]
-                tip = '%s — %s' % (core.BELT_LETTERS[i], p['alias']) + ('\n' + p['desc'] if p['desc'] else '')
+                tip = '%s — %s' % (core.BELT_LETTERS[i], p['alias']) + ('\n' + core.loc(p['desc']) if p['desc'] else '')
                 if on:
                     tip += '\n' + tr('pre.mode_load' if self.belt_mode == 'load' else 'pre.mode_over')
                 tip += '\n' + tr('pre.belt_hint')
@@ -3549,7 +3549,7 @@ class MainWindow(QMainWindow):
             b.setStyleSheet(button_css(core.BELT_ON_BG if on else base, fg, sunken=on))
             if p:
                 g = p.get('graph') or {}
-                tip = '%s — %s' % (core.BELT_LETTERS[i], p['alias']) + ('\n' + p['desc'] if p['desc'] else '') + \
+                tip = '%s — %s' % (core.BELT_LETTERS[i], p['alias']) + ('\n' + core.loc(p['desc']) if p['desc'] else '') + \
                       '\n%s: %s' % (tr('gt.tb.kind'), self.G.template_label(g.get('template') or g.get('mode') or 'ms'))
                 tip += '\n' + tr('gt.tb.hint')
             else:
@@ -3841,7 +3841,7 @@ class MainWindow(QMainWindow):
 
     def edit_preset(self, pid):
         p = self.store.items[pid]
-        r = self.ask_alias(tr('pre.dlg_edit'), p['alias'], p['desc'])
+        r = self.ask_alias(tr('pre.dlg_edit'), p['alias'], core.loc(p['desc']))
         if r:
             self.store.edit(pid, r[0], r[1])
 
