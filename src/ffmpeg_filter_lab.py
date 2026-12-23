@@ -277,6 +277,21 @@ def tr(key):
     return d.get(LANG) or d.get('en') or d.get('ru') or key
 
 
+_PRS = None
+
+
+def loc(text):
+    """Название страницы или описание готового пресета на языке интерфейса. Тексты берутся из файла переводов (ключи prs.*) и
+    подбираются по русскому оригиналу: если пользователь изменил текст, показывается его текст как есть."""
+    global _PRS
+    if not text:
+        return text
+    if _PRS is None or _PRS[0] is not _TR:
+        _PRS = (_TR, {v['ru'].strip(): v for k, v in _TR.items() if k.startswith('prs.') and isinstance(v, dict) and v.get('ru')})
+    e = _PRS[1].get(text.strip())
+    return (e.get(LANG) or text) if e else text
+
+
 def system_language():
     """Язык системы (из переменных окружения/локали), если он есть среди языков файла переводов; иначе английский."""
     import locale
@@ -396,9 +411,9 @@ def text_kw():
 #  Приоритет: ключи --ffmpeg/--ffplay/--ffprobe  >  переменные окружения
 #  FFMPEG_LAB_FFMPEG/FFMPEG_LAB_FFPLAY/FFMPEG_LAB_FFPROBE  >  эти константы  >  PATH.
 # ============================================================================
-FFMPEG_PATH = ''
-FFPLAY_PATH = ''     # если пусто — ищется рядом с ffmpeg, затем в PATH
-FFPROBE_PATH = ''    # необязательно (нужен только для «продолжения с места» после правок)
+FFMPEG_PATH = '/usr/local/ffmpeg-n9.0-static-gpl/bin'
+FFPLAY_PATH = '/usr/local/ffmpeg-n9.0-static-gpl/bin'     # если пусто — ищется рядом с ffmpeg, затем в PATH
+FFPROBE_PATH = '/usr/local/ffmpeg-n9.0-static-gpl/bin'    # необязательно (нужен только для «продолжения с места» после правок)
 
 #  ПЛАГИНЫ LADSPA. Папки, где лежат библиотеки *.so, через двоеточие, например:
 #      LADSPA_DIRS = '/usr/lib/ladspa:/home/me/my_plugins'
@@ -416,7 +431,7 @@ LADSPA_DIRS = ''
 #  (~/.lv2, /usr/local/lib/lv2, /usr/lib/lv2 и т.п.).
 #  Приоритет: ключ --lv2  >  FFMPEG_LAB_LV2  >  LV2_DIRS  >  LV2_PATH  >  стандартные папки.
 #  Плагины с одним или двумя аудиовходами и таким же числом выходов появляются в списке с приставкой «lv2:».
-LV2_DIRS = ''
+LV2_DIRS = '/usr/local/lv2-plugins'
 
 #  ЦВЕТА, ШРИФТЫ, ТОЛЩИНА ЛИНИЙ И ЯЗЫК — в файле настроек ffmpeg_filter_lab.settings.json (см. выше).
 # ============================================================================
@@ -3621,7 +3636,7 @@ class PresetStore:
 
     # ---- вид страниц банка (подпись и цвет кнопки можно менять) -----------------------------------
     def page_name(self, n):
-        return self.pages.get(n, {}).get('name') or self.page_default(n)
+        return loc(self.pages.get(n, {}).get('name')) or self.page_default(n)
 
     def page_default(self, n):
         return tr(('gt.page.%d' if self.tpl else 'pre.page.%d') % (n + 1))
@@ -3636,6 +3651,8 @@ class PresetStore:
             raise ValueError(color)
         if name == self.page_default(n):
             name = ''
+        elif name == loc(self.pages.get(n, {}).get('name')):
+            name = self.pages[n]['name']                 # показанный перевод не менялся: хранится оригинал
         if color == PAGE_COLORS[n]:
             color = ''
         if name or color:
@@ -3719,7 +3736,7 @@ class PresetStore:
             if not alias:
                 raise ValueError('alias')
             p['alias'] = alias
-        if desc is not None:
+        if desc is not None and desc.strip() != loc(p['desc']):    # показанный перевод не менялся: хранится оригинал
             p['desc'] = desc.strip()
         self._changed()
 
@@ -4090,7 +4107,7 @@ class BankPicker:
                 p = st.items[self.ids[i]]
                 b.configure(text=p['alias'], state='normal', background=lighten(col, 0.55), activebackground=lighten(col, 0.3),
                             foreground='#111111')
-                b.tip.text = p['alias'] + ('\n' + p['desc'] if p['desc'] else '')
+                b.tip.text = p['alias'] + ('\n' + loc(p['desc']) if p['desc'] else '')
             else:
                 b.configure(text='', state='disabled', background=self._cell_bg)
                 b.tip.text = ''
@@ -4287,7 +4304,7 @@ class FavoritesPanel:
             if pid:
                 p = st.items[pid]
                 b.configure(text='%d. %s' % (i + 1, p['alias']), foreground=TEXT_COLOR or '#000000')
-                b.tip.text = p['alias'] + ('\n' + p['desc'] if p['desc'] else '') + '\n' + tr('pre.fav_hint')
+                b.tip.text = p['alias'] + ('\n' + loc(p['desc']) if p['desc'] else '') + '\n' + tr('pre.fav_hint')
             else:
                 b.configure(text='%d. %s' % (i + 1, tr('pre.fav_empty')), foreground=HINT_COLOR)
                 b.tip.text = tr('pre.fav_tip_empty')
@@ -4456,7 +4473,7 @@ class PresetsWindow:
                 p = st.items[pid]
                 b.configure(text=p['alias'], background=lighten(col, 0.55), activebackground=lighten(col, 0.3),
                             foreground='#111111')
-                b.tip.text = p['alias'] + ('\n' + p['desc'] if p['desc'] else '') + '\n' + tr('pre.fav_hint')
+                b.tip.text = p['alias'] + ('\n' + loc(p['desc']) if p['desc'] else '') + '\n' + tr('pre.fav_hint')
             else:
                 b.configure(text=tr('pre.fav_empty'), background=self._cell_bg, activebackground=self._cell_bg, foreground=HINT_COLOR)
                 b.tip.text = tr('pre.cell_tip_empty')
@@ -4508,9 +4525,9 @@ class PresetsWindow:
         for pid in st.ids():
             p = st.items[pid]
             pl = place_name(p['kind'], p['slot'])
-            if q and q not in (p['alias'] + ' ' + p['desc'] + ' ' + pl).lower():
+            if q and q not in (p['alias'] + ' ' + loc(p['desc']) + ' ' + pl).lower():
                 continue
-            self.tree.insert('', 'end', iid=str(pid), values=(pid, p['alias'], pl, p['desc'].replace('\n', ' ')))
+            self.tree.insert('', 'end', iid=str(pid), values=(pid, p['alias'], pl, loc(p['desc']).replace('\n', ' ')))
         self.count.set(tr('pre.count') % len(st.items))
         self.set_page(self.page, remember=False)
         if keep in st.items and self.tree.exists(str(keep)):
@@ -4527,7 +4544,7 @@ class PresetsWindow:
         self.chain.configure(state='normal')
         self.chain.delete('1.0', 'end')
         if p:
-            self.desc.insert('1.0', p['desc'])
+            self.desc.insert('1.0', loc(p['desc']))
             self.chain.insert('1.0', preset_text(p))
             self.place.set(place_name(p['kind'], p['slot']))
         else:
@@ -5841,7 +5858,7 @@ class App:
                         foreground=(TEXT_COLOR or '#000000') if pid else HINT_COLOR)
             if pid:
                 p = self.cstore.items[pid]
-                tip = '%s — %s' % (BELT_LETTERS[i], p['alias']) + ('\n' + p['desc'] if p['desc'] else '')
+                tip = '%s — %s' % (BELT_LETTERS[i], p['alias']) + ('\n' + loc(p['desc']) if p['desc'] else '')
                 if on:
                     tip += '\n' + tr('pre.mode_load' if self.belt_mode == 'load' else 'pre.mode_over')
                 tip += '\n' + tr('pre.belt_hint')
@@ -5888,7 +5905,7 @@ class App:
                         foreground=(TEXT_COLOR or '#000000') if p else HINT_COLOR)
             if p:
                 g = p.get('graph') or {}
-                tip = '%s — %s' % (BELT_LETTERS[i], p['alias']) + ('\n' + p['desc'] if p['desc'] else '') + \
+                tip = '%s — %s' % (BELT_LETTERS[i], p['alias']) + ('\n' + loc(p['desc']) if p['desc'] else '') + \
                       '\n%s: %s' % (tr('gt.tb.kind'), self.G.template_label(g.get('template') or g.get('mode') or 'ms'))
                 tip += '\n' + tr('gt.tb.hint')
             else:
@@ -6180,7 +6197,7 @@ class App:
 
     def edit_preset(self, pid):
         p = self.store.items[pid]
-        r = self.ask_alias(tr('pre.dlg_edit'), p['alias'], p['desc'])
+        r = self.ask_alias(tr('pre.dlg_edit'), p['alias'], loc(p['desc']))
         if r:
             self.store.edit(pid, r[0], r[1])
 
@@ -6390,7 +6407,7 @@ def lang_check(path=None):
         used = set(re.findall(r"\btr\('([^']+)'\)", src))
     except OSError:
         used = set()
-    used |= {'set.' + k for k in DEFAULT_SETTINGS if k not in ('language', 'heat_scheme', 'heat_brightness', 'heat_haze', 'mic_source')} | set(LV2_UNITS.values()) | {m[1] for m in VS_MODES} | {g for g, _f in SETTINGS_FIELDS} | {'noise.' + c for c in NOISE_COLORS} | {'vsw.heat_' + k for k in HEAT_ORDER} | {k for k in _TR if k.startswith(('manual.', 'pre.', 'vs2.', 'ref.', 'ms.', 'wrap.', 'gt.', 'mic.', 'ed.', 'pack.'))}
+    used |= {'set.' + k for k in DEFAULT_SETTINGS if k not in ('language', 'heat_scheme', 'heat_brightness', 'heat_haze', 'mic_source')} | set(LV2_UNITS.values()) | {m[1] for m in VS_MODES} | {g for g, _f in SETTINGS_FIELDS} | {'noise.' + c for c in NOISE_COLORS} | {'vsw.heat_' + k for k in HEAT_ORDER} | {k for k in _TR if k.startswith(('manual.', 'pre.', 'vs2.', 'ref.', 'ms.', 'wrap.', 'gt.', 'mic.', 'ed.', 'pack.', 'prs.'))}
     for key in sorted(used - set(_TR)):
         print(tr('langcheck.unknown') % key)
         bad += 1
