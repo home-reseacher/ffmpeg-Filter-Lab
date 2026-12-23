@@ -53,6 +53,13 @@ for size, name in ((44, 'Square44x44Logo'), (150, 'Square150x150Logo'), (50, 'St
     assert img.save(f'{out}/{name}.png'), name
 PYI
 
+echo "== 1b/4 пакет для Microsoft Store: без кнопки доната и раздела 20 руководства"
+# Только в MSIX: политика Магазина (10.8.2) требует приём пожертвований через их API. zip, AppImage и Flatpak это не затрагивает:
+# zip уже собран и упакован в build.sh, а правится здесь копия в каталоге пакета.
+EDF="$PKG/app/ffmpeg_filter_lab_edition.py"
+sed -i -E 's/^DONATE = .*/DONATE = False/' "$EDF"
+grep -q '^DONATE = False$' "$EDF" || die "не удалось выключить DONATE (нет строки DONATE = … в $EDF)"
+
 echo "== 2/4 заготовка байт-кода (каталог пакета только для чтения)"
 "$PY" -m compileall -q "$(W "$PKG/python/Lib")" "$(W "$PKG/app")" >/dev/null || true
 

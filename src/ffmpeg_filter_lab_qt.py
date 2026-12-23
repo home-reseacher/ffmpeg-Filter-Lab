@@ -1798,6 +1798,8 @@ class ManualWindow(QWidget):
             self.secs.append(len(self.secs) + 1)
         if self.pre == 'manual' and not self.app.edition.donate():      # раздел 20 («Поддержать проект») — только там, где есть кнопка
             self.secs = [i for i in self.secs if i != 20]
+        if self.pre == 'manual' and not self.app.edition.show_source():     # раздел 21 («Исходный код») — во всех редакциях, кроме basic
+            self.secs = [i for i in self.secs if i != 21]
         lay = QVBoxLayout(self)
         lay.setContentsMargins(6, 6, 6, 6)
         bar = QHBoxLayout()
@@ -1898,6 +1900,8 @@ class ManualWindow(QWidget):
             elif self.pre == 'manual' and i == 20:
                 wl = '\n'.join('%s\n    %s' % (n, a) for n, a in edmod.DONATE_WALLETS)
                 body = body.replace('@WALLETS@', wl)
+            elif self.pre == 'manual' and i == 21:
+                body = body.replace('@SOURCE@', edmod.SOURCE_URL)
             elif self.pre == 'manual' and i == 17 and not ed.has('bank'):
                 body = tr('ed.sec_fav_only') % (tr('ed.name.' + ed.name), tr('ed.name.' + ed.need('bank'))) + '\n\n' + body
             for para in body.split('\n\n'):
