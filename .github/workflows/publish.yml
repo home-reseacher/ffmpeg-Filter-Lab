@@ -1,0 +1,72 @@
+# Публикация УЖЕ СОБРАННЫХ пакетов в релиз без пересборки. Запуск вручную: Actions -> publish-release -> Run workflow.
+# Берёт артефакты указанного запуска build-packages (его номер - в адресе страницы запуска: .../actions/runs/<НОМЕР>).
+# В релиз попадают только AppImage и Flatpak (и по желанию Windows zip). MSIX, тестовый MSIX и сертификат не берутся никогда.
+# Артефакты запусков хранятся ограниченное время (по умолчанию 90 дней): после этого придётся собрать заново.
+name: publish-release
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Номер запуска build-packages (число из адреса страницы запуска)"
+        type: string
+        required: true
+      release_tag:
+        description: "Тег релиза (например v1.0.0); если релиза нет, он будет создан"
+        type: string
+        required: true
+      release_zip:
+        description: "Положить в релиз и Windows zip"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Проверка параметров
+        env:
+          RUN_ID: ${{ inputs.run_id }}
+          TAG: ${{ inputs.release_tag }}
+        run: |
+          case "$RUN_ID" in ''|*[!0-9]*) echo "run_id должен быть числом" >&2; exit 1;; esac
+          [ -n "$TAG" ] || { echo "не задан release_tag" >&2; exit 1; }
+          [ "$TAG" != build-inputs ] || { echo "тег build-inputs занят входными данными сборки" >&2; exit 1; }
+
+      - name: Скачивание артефактов запуска
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run_id }}
+          ZIP: ${{ inputs.release_zip }}
+        run: |
+          pats=(-p 'appimage-*' -p 'flatpak-*')
+          [ "$ZIP" = true ] && pats+=(-p 'windows-*')
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --dir raw "${pats[@]}"
+          find raw -type f | sort
+
+      - name: Отбор файлов и контрольные суммы
+        env:
+          ZIP: ${{ inputs.release_zip }}
+        run: |
+          mkdir -p dist
+          find raw -type f \( -name '*.AppImage' -o -name '*.flatpak' \) -exec cp {} dist/ \;
+          [ "$ZIP" = true ] && find raw -type f -name '*-win64.zip' -exec cp {} dist/ \;
+          cd dist
+          [ -n "$(ls)" ] || { echo "в артефактах нет подходящих файлов" >&2; exit 1; }
+          sha256sum * > SHA256SUMS.txt
+          ls -l; cat SHA256SUMS.txt
+
+      - name: Выпуск релиза
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag }}
+        run: |
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$TAG" \
+              --notes "Контрольные суммы - в SHA256SUMS.txt."
+          fi
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber dist/*

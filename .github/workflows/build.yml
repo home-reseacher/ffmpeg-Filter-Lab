@@ -31,6 +31,10 @@ on:
         description: Windows - ещё и MSIX для Microsoft Store (нужна галочка Windows)
         type: boolean
         default: false
+      release_zip:
+        description: "Вместе с AppImage и Flatpak положить в релиз и портативный zip для Windows (нужны галочка Windows и release_tag). MSIX в релиз не попадает никогда"
+        type: boolean
+        default: false
       release_tag:
         description: "Тег релиза для публикации AppImage и Flatpak (например v1.0.0). Пусто - не публиковать. zip и MSIX в релиз не попадают"
         type: string
@@ -201,8 +205,8 @@ jobs:
 
   # Публикация в релиз: только AppImage и Flatpak. Windows (zip и MSIX) остаются артефактами запуска и в релиз не попадают.
   publish:
-    if: ${{ !cancelled() && inputs.release_tag != '' && !contains(needs.*.result, 'failure') && (needs.appimage.result == 'success' || needs.flatpak.result == 'success') }}
-    needs: [appimage, flatpak]
+    if: ${{ !cancelled() && inputs.release_tag != '' && !contains(needs.*.result, 'failure') && (needs.appimage.result == 'success' || needs.flatpak.result == 'success' || (inputs.release_zip && needs.windows.result == 'success')) }}
+    needs: [appimage, flatpak, windows]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -219,11 +223,21 @@ jobs:
           path: dist
           merge-multiple: true
 
+      - name: Windows zip (только он; MSIX, тестовый пакет и сертификат в релиз не берутся)
+        if: ${{ inputs.release_zip }}
+        uses: actions/download-artifact@v4.1.8
+        with:
+          pattern: windows-*
+          path: winraw
+          merge-multiple: true
+
       - name: Контрольные суммы
-        working-directory: dist
         run: |
+          mkdir -p dist
+          if [ "${{ inputs.release_zip }}" = true ]; then cp winraw/*-win64.zip dist/; fi
+          cd dist
           ls -l
-          sha256sum *.AppImage *.flatpak > SHA256SUMS.txt
+          sha256sum $(ls | grep -v '^SHA256SUMS.txt$') > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
       - name: Выпуск релиза
