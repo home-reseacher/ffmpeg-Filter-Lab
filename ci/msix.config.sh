@@ -8,7 +8,7 @@ MSIX_PUBLISHER="CN=66353107-17A0-4002-B975-72B4C1F43821"
 MSIX_PUBLISHER_DISPLAY="bvv2001"
 #MSIX_NAME_basic="FilterLab.Basic"
 MSIX_NAME_basic="bvv2001.Ffmpegfiltersbench"
-MSIX_NAME_extended="FilterLab.Extended"
+MSIX_NAME_extended="bvv2001.5347343F9761A"
 MSIX_NAME_expert="FilterLab.Expert"
 MSIX_NAME_expert_plus="FilterLab.ExpertPlus"
 # Имя приложения в Store (Display name) — то же, что вы зарезервировали в Partner Center.
