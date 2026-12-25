@@ -83,3 +83,5 @@ Requires Python 3, PySide6 and ffmpeg/ffplay/ffprobe (in `PATH` or at the paths 
 Программа свободная и работает без пожертвований. Добровольная поддержка (криптовалюта) — на странице [DONATE.md](DONATE.md).
 
 The program is free and works without donations. Voluntary support (cryptocurrency) is described in [DONATE.md](DONATE.md).
+
+[![Website](https://img.shields.io/badge/website-co--fi.com-blue)](https://ko-fi.com/bvv2001)
