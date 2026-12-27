@@ -27,9 +27,10 @@ import threading
 import time
 
 import ffmpeg_filter_lab as core
+import ffmpeg_filter_lab_edition as edmod
 from ffmpeg_filter_lab import CFG, fs, tr
 
-from PySide6.QtCore import QObject, QPointF, QRectF, QSize, Qt, QTimer
+from PySide6.QtCore import QObject, QPointF, QRectF, QSize, QStandardPaths, Qt, QTimer
 from PySide6.QtGui import (QBrush, QColor, QFont, QFontMetrics, QIcon, QImage, QKeySequence, QPainter, QPalette, QPen,
                            QCursor, QFontDatabase, QPixmap, QPolygonF, QShortcut, QTextBlockFormat, QTextCharFormat, QTextCursor)
 from PySide6.QtGui import QTextDocument
@@ -171,6 +172,15 @@ def apply_settings_qt(app):
     core.VS_AXIS = c['graph_axis_color'] or core.blend(core.VS_BG, core.VS_TEXT, 0.5)
     core.VS_IN, core.VS_OUT, core.VS_WARN = c['graph_input_color'], c['graph_output_color'], c['graph_warn_color']
     core.GRAPH_IN_W, core.GRAPH_OUT_W, core.GRAPH_GRID_W = c['graph_input_width'], c['graph_output_width'], c['graph_grid_width']
+
+
+def recordings_dir():
+    """Папка записей с микрофона. Windows и macOS: «Музыка/ffmpeg-filter-lab» — обычная видимая папка (диалог открытия файла
+    не показывает скрытые каталоги вроде AppData); Linux и запасной вариант — каталог данных программы, как и было."""
+    if not (os.name == 'nt' or sys.platform == 'darwin'):
+        return core.RECORDINGS_DIR
+    base = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.MusicLocation)
+    return os.path.join(base, 'ffmpeg-filter-lab') if base else core.RECORDINGS_DIR
 
 
 def qfont(size, bold=False):
@@ -1205,6 +1215,106 @@ class FavoritesPanel(QWidget):
         super().closeEvent(e)
 
 
+class ReadyPane(QWidget):
+    """Вкладка «Готовые» окна пресетов: готовый набор (preset_pack.json), только чтение. Выбрать в рабочую цепочку или сохранить копию."""
+
+    def __init__(self, win):
+        super().__init__()
+        self.win, self.app, self.st = win, win.app, win.st
+        self.pack = edmod.PresetPack(core.DATA_DIR)
+        self.items = self.pack.entries(self.st.tpl)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(8, 8, 8, 6)
+        if self.pack.error or not self.items:
+            note = QLabel(tr('pack.error') % self.pack.error if self.pack.error else tr('pack.empty'))
+            note.setWordWrap(True)
+            note.setStyleSheet('color: %s' % core.HINT_COLOR)
+            lay.addWidget(note)
+            lay.addStretch(1)
+            return
+        if self.pack.owner:
+            own = QLabel(tr('pack.owner') % self.pack.owner)
+            own.setStyleSheet('color: %s' % core.HINT_COLOR)
+            lay.addWidget(own)
+        bar = QHBoxLayout()
+        bar.addWidget(QLabel(tr('pre.search')))
+        self.q = QLineEdit()
+        self.q.setFixedWidth(QFontMetrics(self.q.font()).horizontalAdvance('0') * 30)
+        self.q.textChanged.connect(lambda _t: self.fill())
+        bar.addWidget(self.q)
+        bar.addStretch(1)
+        lay.addLayout(bar)
+        self.tree = QTreeWidget()
+        self.tree.setColumnCount(3)
+        self.tree.setHeaderLabels([tr('pack.col_group'), tr('pre.col_alias'), tr('pre.col_desc')])
+        self.tree.setRootIsDecorated(False)
+        self.tree.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.tree.setColumnWidth(0, fs(130))
+        self.tree.setColumnWidth(1, fs(190))
+        self.tree.header().setStretchLastSection(True)
+        self.tree.itemSelectionChanged.connect(self.on_select)
+        self.tree.itemDoubleClicked.connect(lambda _i, _c: self.apply())
+        lay.addWidget(self.tree, 1)
+        self.chain = QPlainTextEdit()
+        self.chain.setReadOnly(True)
+        self.chain.setFixedHeight(lines_height(self.chain, 3))
+        lay.addWidget(self.chain)
+        hint = QLabel(tr('pack.readonly'))
+        hint.setWordWrap(True)
+        hint.setStyleSheet('color: %s' % core.HINT_COLOR)
+        lay.addWidget(hint)
+        self.msg = QLabel('')
+        self.msg.setStyleSheet('color: %s' % core.ERROR_COLOR)
+        lay.addWidget(self.msg)
+        bb = QHBoxLayout()
+        for k, cmd in (('pack.b_apply', self.apply), ('pack.b_copy', self.copy)):
+            b = QPushButton(tr(k))
+            b.clicked.connect(lambda _c=False, cmd=cmd: cmd())
+            bb.addWidget(b)
+            bb.addSpacing(6)
+        bb.addStretch(1)
+        lay.addLayout(bb)
+        self.fill()
+
+    def fill(self):
+        s = self.q.text().strip().lower()
+        self.tree.clear()
+        for n, p in enumerate(self.items):
+            if s and s not in (p['group'] + ' ' + p['alias'] + ' ' + p['desc']).lower():
+                continue
+            it = QTreeWidgetItem([p['group'], p['alias'], p['desc'].replace('\n', ' ')])
+            it.setData(0, Qt.ItemDataRole.UserRole, n)
+            self.tree.addTopLevelItem(it)
+
+    def cur(self):
+        sel = self.tree.selectedItems()
+        return self.items[sel[0].data(0, Qt.ItemDataRole.UserRole)] if sel else None
+
+    def on_select(self):
+        self.msg.setText('')
+        p = self.cur()
+        self.chain.setPlainText('' if not p else (p['desc'] if self.st.tpl else ' , '.join(i['f'] for i in p['items'])))
+
+    def apply(self):
+        p = self.cur()
+        if p:
+            self.app.load_preset(None, item=p)
+
+    def copy(self):
+        p = self.cur()
+        if not p:
+            return
+        try:
+            self.st.add(p['alias'], p['desc'], [dict(i) for i in p['items']], 'bank', self.app.bank_page,
+                        p.get('wrap'), graph=p.get('graph'))
+        except ValueError as e:
+            self.msg.setText(tr('pack.full') if str(e) == 'full' else str(e))
+            return
+        self.app.log(tr('pack.copied') % p['alias'], info=True)
+        self.msg.setText('')
+        self.win.refresh()
+
+
 class PresetsWindow(QWidget):
     """Окно пресетов: банк и все места (патронташ, избранное). Здесь же алиасы, описания и назначение мест."""
 
@@ -1225,7 +1335,9 @@ class PresetsWindow(QWidget):
         sc = QScrollArea()                      # всё содержимое прокручивается: форма внизу достижима при любой высоте окна
         sc.setWidgetResizable(True)
         sc.setFrameShape(QFrame.Shape.NoFrame)
-        outer.addWidget(sc)
+        self.tabs = QTabWidget()
+        outer.addWidget(self.tabs)
+        self.tabs.addTab(sc, tr('pre.tab_mine'))
         body = QWidget()
         sc.setWidget(body)
         self.body = QVBoxLayout(body)
@@ -1314,6 +1426,12 @@ class PresetsWindow(QWidget):
         self.body.addLayout(form)
         st.listeners.append(self.refresh)
         self.refresh()
+        if app.edition.has('preset_pack'):
+            self.tabs.addTab(ReadyPane(self), tr('pre.tab_ready'))
+        else:                                       # заглушка: вкладка видна, но недоступна
+            i = self.tabs.addTab(QWidget(), tr('pre.tab_ready'))
+            self.tabs.setTabEnabled(i, False)
+            self.tabs.setTabToolTip(i, tr('ed.tip_locked') % tr('ed.name.' + app.edition.need('preset_pack')))
 
     # ---- страницы банка: один ряд цветных кнопок 1…16 и сетка 2x6 --------------------------------
     def _build_pages(self):
@@ -1550,6 +1668,8 @@ class SettingsDialog(QDialog):
             families = []
         zw = QFontMetrics(self.font()).horizontalAdvance('0')
         for gkey, fields in core.SETTINGS_FIELDS:
+            if gkey == 'settings.g.graph' and not app.edition.has('graphs'):
+                continue                 # настройки окна графиков есть только там, где есть сами графики
             if gkey == 'settings.g.ui':
                 fields = [('theme', 'choice'), ('window_color', 'color'), ('base_color', 'color'), ('button_color', 'color'),
                           ('button_style', 'choice'), ('button_radius', 'num'), ('button_rim', 'num')] + list(fields)
@@ -1676,6 +1796,10 @@ class ManualWindow(QWidget):
         self.secs = []                      # номера разделов, найденные в файле переводов (manual.01.h, manual.02.h …)
         while '%s.%02d.h' % (self.pre, len(self.secs) + 1) in core._TR:
             self.secs.append(len(self.secs) + 1)
+        if self.pre == 'manual' and not self.app.edition.donate():      # раздел 20 («Поддержать проект») — только там, где есть кнопка
+            self.secs = [i for i in self.secs if i != 20]
+        if self.pre == 'manual' and not self.app.edition.show_source():     # раздел 21 («Исходный код») — во всех редакциях, кроме basic
+            self.secs = [i for i in self.secs if i != 21]
         lay = QVBoxLayout(self)
         lay.setContentsMargins(6, 6, 6, 6)
         bar = QHBoxLayout()
@@ -1768,7 +1892,19 @@ class ManualWindow(QWidget):
             head = tr('%s.%02d.h' % (self.pre, i))
             self.sec_pos.append(cur.position() if self._first else cur.position() + 1)
             self._add(cur, '%d. %s' % (n + 1, head), 'h')
-            for para in tr('%s.%02d.t' % (self.pre, i)).split('\n\n'):
+            body = tr('%s.%02d.t' % (self.pre, i))
+            ed = self.app.edition
+            gate = {10: 'graphs', 18: 'templates'}.get(i) if self.pre == 'manual' else None
+            if gate and not ed.has(gate):            # раздел о недоступной возможности — только пояснение
+                body = tr('ed.sec_locked') % (tr('ed.name.' + ed.name), tr('ed.name.' + ed.need(gate)))
+            elif self.pre == 'manual' and i == 20:
+                wl = '\n'.join('%s\n    %s' % (n, a) for n, a in edmod.DONATE_WALLETS)
+                body = body.replace('@WALLETS@', wl)
+            elif self.pre == 'manual' and i == 21:
+                body = body.replace('@SOURCE@', edmod.SOURCE_URL)
+            elif self.pre == 'manual' and i == 17 and not ed.has('bank'):
+                body = tr('ed.sec_fav_only') % (tr('ed.name.' + ed.name), tr('ed.name.' + ed.need('bank'))) + '\n\n' + body
+            for para in body.split('\n\n'):
                 for ln in para.split('\n'):
                     if ln.startswith('    '):
                         self._add(cur, ln[4:], 'code')
@@ -1834,6 +1970,7 @@ class ManualWindow(QWidget):
 class MainWindow(QMainWindow):
     def __init__(self, input_file=None, reuse=None):
         super().__init__()
+        self.edition = edmod.Edition(core.DATA_DIR)
         t = core.TOOLS or core.resolve_tools()
         self.ff, self.fp, self.probe, self.tool_errors = t.ff, t.fp, t.probe, t.errors
         self.ver_text, self.ff_ver = '', None
@@ -2000,9 +2137,28 @@ class MainWindow(QMainWindow):
     def lane(self, value):
         self.lane_sel[self.mode] = value
 
+    def locked(self, feature):
+        """True, если возможность недоступна в текущей редакции (и показывает подсказку в строке состояния)."""
+        if self.edition.has(feature):
+            return False
+        msg = tr('ed.locked') % (tr('ed.feat.' + feature), tr('ed.name.' + self.edition.need(feature)), tr('ed.name.' + self.edition.name))
+        st = getattr(self, 'status', None)
+        if st is not None:
+            st.setText(msg)
+        return True
+
+    def lock_tip(self, w, feature, tip=None):
+        """Отключает виджет, если возможность недоступна, и объясняет почему."""
+        if not self.edition.has(feature):
+            w.setEnabled(False)
+            w.setToolTip(tr('ed.tip_locked') % tr('ed.name.' + self.edition.need(feature)))
+
     def set_mode(self, mode):
         """Кнопки «Цепочка» / «Шаблон»: переключает рабочее состояние (патронташ, список фильтров, панель, звук)."""
         if not self.models or not self.gpanel or mode not in self.models or mode == self.mode:
+            self._sync_mode_btns()
+            return
+        if mode == 'tpl' and self.locked('templates'):
             self._sync_mode_btns()
             return
         self.mode = mode
@@ -2023,7 +2179,7 @@ class MainWindow(QMainWindow):
         lbl = getattr(self, 'imp_lbl', None)
         if lbl is None:
             return
-        tpl_on = True and self.mode == 'tpl'
+        tpl_on = self.edition.has('templates') and self.mode == 'tpl'
         dim = '' if tpl_on else ' style="color: %s; font-weight: normal;"' % core.HINT_COLOR
         lbl.setText('%s<span%s>%s</span>' % (html.escape(tr('build_ui.35')), dim, html.escape(tr('build_ui.35t')).replace(' ', '&nbsp;')))
 
@@ -2043,7 +2199,7 @@ class MainWindow(QMainWindow):
 
     # ---- построение окна ----------------------------------------------------
     def _build_ui(self):
-        self.setWindowTitle('ffmpeg Filter Lab')
+        self.setWindowTitle('ffmpeg Filter Lab — ' + tr('ed.name.' + self.edition.name))
         scr = QApplication.primaryScreen().availableGeometry()
         self.resize(min(fs(1320), scr.width() - 60), min(fs(800), scr.height() - 90))
         self.setMinimumSize(fs(500), fs(260))
@@ -2111,7 +2267,9 @@ class MainWindow(QMainWindow):
         self.auto.setChecked(True)
         top2.addWidget(self.auto)
         top2.addSpacing(16)
-        top2.addWidget(icon_button('wave', tr('build_ui.13'), self.toggle_vsig, tr('build_ui.14')))
+        self.wave_btn = icon_button('wave', tr('build_ui.13'), self.toggle_vsig, tr('build_ui.14'))
+        top2.addWidget(self.wave_btn)
+        self.lock_tip(self.wave_btn, 'graphs')
         top2.addSpacing(4)
         top2.addWidget(icon_button('save', tr('build_ui.15'), self.save_result, tr('build_ui.16')))
         top2.addSpacing(16)
@@ -2124,10 +2282,13 @@ class MainWindow(QMainWindow):
         self.graph_btns = [gs, gl]
         for b in self.graph_btns:
             b.setEnabled(False)                     # доступны только в режиме «Шаблон»
+            self.lock_tip(b, 'templates')           # в редакциях без шаблонов — с пояснением
         self.fav_btn = icon_button('star', tr('pre.fav_button_tip'), self.toggle_fav, tr('pre.fav_title'))
         top2.addWidget(self.fav_btn)
         top2.addSpacing(4)
-        top2.addWidget(icon_button('presets', tr('pre.bank_button_tip'), self.open_presets, tr('pre.win_title')))
+        self.bank_btn = icon_button('presets', tr('pre.bank_button_tip'), self.open_presets, tr('pre.win_title'))
+        top2.addWidget(self.bank_btn)
+        self.lock_tip(self.bank_btn, 'bank')
         top2.addStretch(1)
         self.lang_labels = {c: c.upper() for c in core.LANGUAGES}
         self.lang_cmb = QComboBox()
@@ -2142,6 +2303,9 @@ class MainWindow(QMainWindow):
         top2.addWidget(icon_button('help', tr('manual.button_tip'), self.open_manual, tr('manual.button')))
         top2.addSpacing(4)
         top2.addWidget(icon_button('settings', tr('settings.button_tip'), self.open_settings, tr('settings.button')))
+        if self.edition.donate():
+            top2.addSpacing(4)
+            top2.addWidget(icon_button('coffee', tr('donate.tip'), self.open_donate, tr('donate.button')))
         root.addLayout(top2)
         QShortcut(QKeySequence('F1'), self, activated=self.open_manual)
         QShortcut(QKeySequence('F2'), self, activated=self.open_settings)
@@ -2231,6 +2395,10 @@ class MainWindow(QMainWindow):
         zw2 = QFontMetrics(bold).horizontalAdvance('0')
         for b in self.belt_btns + [self.rec_btn]:
             b.setFixedWidth(zw2 * 2 + 18)
+        for b in self.belt_btns + [self.rec_btn]:
+            self.lock_tip(b, 'bank')                 # патронташ и запись в него — часть банка пресетов
+        if 'tpl' in self.mode_btns:
+            self.lock_tip(self.mode_btns['tpl'], 'templates')
         ml.addLayout(hdr)
         self._ml = ml
         self.tree = QTreeWidget()
@@ -2561,8 +2729,11 @@ class MainWindow(QMainWindow):
 
     # ---- файл и воспроизведение -------------------------------------------------
     def open_file(self):
+        start = os.path.dirname(self.input) if self.input and os.path.isfile(self.input) else ''
+        if not start and (os.name == 'nt' or sys.platform == 'darwin') and os.path.isdir(recordings_dir()):
+            start = recordings_dir()              # открытие без файла начинается с папки записей
         p, _ = QFileDialog.getOpenFileName(
-            self, tr('build_ui.1'), '',
+            self, tr('build_ui.1'), start,
             '%s (*.wav *.mp3 *.flac *.ogg *.opus *.m4a *.aac *.wma *.mp4 *.mkv *.webm);;%s (*.*)' % (
                 tr('open_file.1'), tr('open_file.2')))
         if p:
@@ -2578,7 +2749,7 @@ class MainWindow(QMainWindow):
 
     def _mic_refresh(self):
         """Список источников (заново при каждом открытии списка); выбранный запоминается в настройках."""
-        src = core.mic_sources()
+        src = core.mic_sources(self.ff)
         cur = CFG.get('mic_source', '')
         self.mic_cmb.blockSignals(True)
         self.mic_cmb.clear()
@@ -2610,11 +2781,11 @@ class MainWindow(QMainWindow):
             return
         self.player.stop()                                  # воспроизведение глушим, чтобы микрофон не писал колонки
         try:
-            os.makedirs(core.RECORDINGS_DIR, exist_ok=True)
+            os.makedirs(recordings_dir(), exist_ok=True)
         except OSError:
             pass
         sec = int(CFG.get('mic_seconds', 10))
-        out = os.path.join(core.RECORDINGS_DIR, time.strftime('mic_%Y%m%d_%H%M%S.wav'))
+        out = os.path.join(recordings_dir(), time.strftime('mic_%Y%m%d_%H%M%S.wav'))
         self.mic.start(CFG.get('mic_source', ''), sec, out)
         self._mic_icon(True)
         self.status.setText(tr('mic.recording') % sec)
@@ -2802,6 +2973,8 @@ class MainWindow(QMainWindow):
             self.vsig.request()
 
     def toggle_vsig(self):
+        if self.locked('graphs'):
+            return
         if self.vsig and self.vsig.alive:
             self.vsig.close()
             return
@@ -3008,6 +3181,8 @@ class MainWindow(QMainWindow):
             return True
         if m.template == 'stereo':
             return False
+        if self.locked('templates'):
+            return True
         gm = self.models['tpl']
         if self.mode == 'tpl' and (gm.raw is not None or any(gm.lanes.values())) \
                 and not self.ask_yes(tr('ms.imp.replace') % G.template_label(m.template)):
@@ -3343,6 +3518,8 @@ class MainWindow(QMainWindow):
             self.belt_update()
 
     def toggle_rec(self):
+        if self.locked('bank'):
+            return
         self.rec = not self.rec
         self.status.setText(tr('pre.rec_on_status') if self.rec else tr('build_ui.26'))
         self.belt_update()
@@ -3384,6 +3561,8 @@ class MainWindow(QMainWindow):
         self.tcell_on, self._tsig = i, self._tsig_now()
 
     def tbelt_press(self, i):
+        if self.locked('bank'):
+            return
         """Кнопка A–D в режиме «Шаблон»: с ● — записать текущий шаблон, иначе — загрузить шаблон из ячейки."""
         if self.rec:
             self.rec = False
@@ -3426,9 +3605,9 @@ class MainWindow(QMainWindow):
             self._tmark(slot)
             self.belt_update()
 
-    def _load_template(self, pid):
+    def _load_template(self, pid, item=None):
         """Режим «Шаблон»: шаблон из пресета (банк, избранное, кнопка A–D) заменяет текущий шаблон."""
-        p = self.store.items.get(pid)
+        p = item or self.store.items.get(pid)
         if not p:
             return
         if not self.specs:
@@ -3445,9 +3624,11 @@ class MainWindow(QMainWindow):
             self.status.setText(tr('pre.no_filters') % p['alias'])
             return
         self.gpanel.adopt(m, mark=p['slot'] if p['kind'] == 'belt' else None)
-        self.status.setText(tr('gt.tb.loaded') % (p['alias'], core.place_name(p['kind'], p['slot'])))
+        self.status.setText(tr('gt.tb.loaded') % (p['alias'], tr('pre.tab_ready') if p['kind'] == 'pack' else core.place_name(p['kind'], p['slot'])))
 
     def belt_press(self, i):
+        if self.locked('bank'):
+            return
         if self.mode == 'tpl' and self.gm is not None:
             self.tbelt_press(i)
             return
@@ -3519,6 +3700,8 @@ class MainWindow(QMainWindow):
             self.fav.show()
 
     def open_presets(self):
+        if self.locked('bank'):
+            return
         if self.pwin and self.pwin.alive:
             self.pwin.show()
             self.pwin.raise_()
@@ -3561,13 +3744,14 @@ class MainWindow(QMainWindow):
             self.belt_update()
             self.on_changed()
 
-    def load_preset(self, pid):
-        """Левый щелчок по пресету (избранное, банк): выбрать его. Пресет с кнопки патронташа включает кнопку."""
-        p = self.store.items.get(pid)
+    def load_preset(self, pid, item=None):
+        """Левый щелчок по пресету (избранное, банк): выбрать его. Пресет с кнопки патронташа включает кнопку.
+        item — готовый пресет из набора (не из хранилища): применяется так же."""
+        p = item or self.store.items.get(pid)
         if not p:
             return
         if self.mode == 'tpl' and self.gm is not None:
-            self._load_template(pid)
+            self._load_template(pid, item)
             return
         if p['kind'] == 'belt':
             if self.belt_on != p['slot']:
@@ -3684,16 +3868,19 @@ class MainWindow(QMainWindow):
             self.log(tr('pre.deleted') % p['alias'], info=True)
 
     def slot_menu(self, kind, slot, pos):
+        if kind != 'fav' and self.locked('bank'):      # «Избранное» доступно во всех редакциях
+            return
         """Правый щелчок по месту (кнопка патронташа, ячейка избранного): назначить пресет, записать цепочку, свойства."""
         pid = self.store.at(kind, slot)
-        has_bank = any(self.store.items[p]['kind'] == 'bank' for p in self.store.ids())
+        has_bank = self.edition.has('bank') and any(self.store.items[p]['kind'] == 'bank' for p in self.store.ids())
         spec = [('cmd', self.record_label(), lambda: self.record_to(kind, slot), self.can_record()),
                 ('cmd', tr('pre.m_assign'), lambda: self.pick_assign(kind, slot), has_bank)]     # список — только после выбора пункта
         if pid:
             spec += [('cmd', tr('pre.m_props'), lambda: self.edit_preset(pid)),
                      ('cmd', tr('pre.m_free') if self.store.items[pid].get('home', True) else tr('pre.m_free_del'),
                       lambda: self.free_slot(pid))]
-        spec += [None, ('cmd', tr('pre.m_open_win'), self.open_presets)]
+        if self.edition.has('bank'):
+            spec += [None, ('cmd', tr('pre.m_open_win'), self.open_presets)]
         popup_menu(self, spec, pos)
 
     def preset_menu(self, pid, pos):
@@ -3735,6 +3922,12 @@ class MainWindow(QMainWindow):
 
     def open_manual(self):
         self._open_single('_manual', lambda: ManualWindow(self))
+
+    def open_donate(self):
+        self._open_single('_manual', lambda: ManualWindow(self))
+        w = getattr(self, '_manual', None)
+        if w is not None and 20 in w.secs:
+            w.toc.setCurrentRow(w.secs.index(20))
 
     def open_reference(self):
         self._open_single('_ref', lambda: ManualWindow(self, 'ref'))

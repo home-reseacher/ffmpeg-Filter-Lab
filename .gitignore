@@ -26,3 +26,8 @@ __pycache__/
 *.key
 private.key
 preset_pack.json
+windows/input/*
+!windows/input/.gitkeep
+windows/output/*
+!windows/output/.gitkeep
+windows/work/

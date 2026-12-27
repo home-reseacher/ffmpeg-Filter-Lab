@@ -975,7 +975,7 @@ def dry_run(ff, graph, rate=48000, seconds=0.1, timeout=20):
     graph = graph or 'anull'
     cmd = [ff, '-v', 'error', '-f', 'lavfi', '-i', 'anullsrc=r=%d:cl=stereo:d=%g' % (rate, seconds), '-af', graph, '-f', 'null', '-']
     try:
-        p = subprocess.run(cmd, capture_output=True, text=True, errors='replace', timeout=timeout)
+        p = subprocess.run(cmd, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=timeout)
     except (OSError, subprocess.TimeoutExpired) as e:
         return False, str(e)
     if p.returncode == 0 and not p.stderr.strip():
@@ -1176,7 +1176,7 @@ def selftest(ff):
 
     def render(graph, name):
         out = os.path.join(tmp, name)
-        r = subprocess.run([ff, '-v', 'error', '-y', '-i', src, '-af', graph or 'anull', '-c:a', 'pcm_s16le', out], capture_output=True, text=True)
+        r = subprocess.run([ff, '-v', 'error', '-y', '-i', src, '-af', graph or 'anull', '-c:a', 'pcm_s16le', out], capture_output=True, text=True, encoding='utf-8', errors='replace')
         return out if r.returncode == 0 else None
 
     def inst(text):
@@ -1328,7 +1328,7 @@ def selftest(ff):
         ok(dry_run(ff, build_graph(mm))[0], '%s: соло «%s» проходит прогон' % (key, part))
 
     # 10. команда -filter_complex
-    r = subprocess.run(command_line(ff, src, os.path.join(tmp, 'fc.wav'), GraphModel('mb'), 'pcm_s16le'), capture_output=True, text=True)
+    r = subprocess.run(command_line(ff, src, os.path.join(tmp, 'fc.wav'), GraphModel('mb'), 'pcm_s16le'), capture_output=True, text=True, encoding='utf-8', errors='replace')
     ok(r.returncode == 0, 'команда с -filter_complex выполняется')
 
     # 11. смена шаблона переносит цепочку, число полос меняется

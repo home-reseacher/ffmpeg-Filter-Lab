@@ -13,6 +13,16 @@ import os
 
 BUILD_EDITION = "expert_plus"
 
+# Кнопка «На чашку кофе» и раздел 20 руководства: только в этих редакциях (в basic и expert — нет).
+DONATE_EDITIONS = ("extended", "expert_plus")
+DONATE = True          # сборка может выключить кнопку (Магазин): скрипты сборки подставляют False
+# Адреса криптокошельков: ((«Название и сеть», «адрес»), ...). Пока пусто — кнопка и раздел не показываются.
+# Пример: (("Bitcoin (BTC)", "bc1..."), ("USDT (TRC20)", "T..."))
+DONATE_WALLETS = ()
+
+# Адрес исходного кода: показывается в руководстве (раздел 21) во всех редакциях, кроме basic.
+SOURCE_URL = "https://github.com/home-reseacher/ffmpeg-Filter-Lab"
+
 ORDER = ("basic", "extended", "expert", "expert_plus")
 FEATURE_MIN = {"bank": "extended", "graphs": "extended", "templates": "expert", "preset_pack": "expert_plus"}
 
@@ -32,6 +42,12 @@ class Edition:
     def has(self, feature):
         need = FEATURE_MIN.get(feature, "expert_plus")
         return ORDER.index(self.name) >= ORDER.index(need)
+
+    def show_source(self):
+        return self.name != "basic" and bool(SOURCE_URL)
+
+    def donate(self):
+        return bool(DONATE and DONATE_WALLETS and self.name in DONATE_EDITIONS)
 
     def need(self, feature):
         return FEATURE_MIN.get(feature, "expert_plus")
