@@ -56,22 +56,22 @@ If it has been useful and you would like to thank the author with “a cup of co
 
 ### Wallet addresses
 
-**USDT (ERC-20, сеть Ethereum)**
+**USDT (ERC-20, network Ethereum)**
 ```
 0x0161a849ffa50a2659a5a591e407bcff657bfcb9
 ```
 
-**ETH (сеть Ethereum)**
+**ETH (network Ethereum)**
 ```
 0x0161a849ffa50a2659a5a591e407bcff657bfcb9
 ```
 
-**BTC (сеть BTC)**
+**BTC (network BTC)**
 ```
 bc1q53855rh6af5ma7av3jhj5qmjadvg48s9ytap8q
 ```
 
-***Solana (сеть Solana)**
+***Solana (network Solana)**
 ```
 3PMMwnzTJymvgeoxhPHh1fLJtudH3mi7dm76UeYWywjJ
 ```
