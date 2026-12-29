@@ -1828,6 +1828,226 @@ class ManualWindow(QWidget):
         super().closeEvent(e)
 
 
+class AbxWindow(QWidget):
+    """ABX-тест: A — оригинал, B — обработанное, X — одно из них (случайно). Громкость вариантов выровнена. Ответ — «X = A» или «X = B»."""
+
+    def __init__(self, app):
+        super().__init__(app, Qt.WindowType.Window)
+        self.app = app
+        self.alive = True
+        self.sess = None                 # текущая серия (core.AbxSession) или None
+        self.snap = None                 # (источник, цепочка) на момент начала серии
+        self.gains = (0.0, 0.0)
+        self.heard_x = False
+        self.pressed = set()             # что уже нажато на текущей пробе (для подсветки следующей кнопки)
+        self.warn = ''
+        self.edges = {}
+        self._token = 0
+        self.player = core.Player(app.q)
+        self.setWindowTitle(tr('abx.title'))
+        self.resize(fs(520), fs(420))
+        self.setMinimumSize(fs(400), fs(300))
+        QShortcut(QKeySequence('Esc'), self, activated=self.close)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(8, 8, 8, 8)
+        hint = QLabel(tr('abx.hint'))
+        hint.setWordWrap(True)                  # цвет — обычный цвет текста темы (в тёмной теме белый)
+        hint.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Minimum)
+        lay.addWidget(hint)
+        top = QHBoxLayout()
+        top.addWidget(QLabel(tr('abx.trials')))
+        self.n_cmb = QComboBox()
+        for n in core.ABX_TRIALS:
+            self.n_cmb.addItem(str(n), n)
+        self.n_cmb.setCurrentIndex(max(0, self.n_cmb.findData(core.ABX_DEFAULT)))
+        top.addWidget(self.n_cmb)
+        top.addSpacing(8)
+        self.start_btn = QPushButton(tr('abx.start'))
+        self.start_btn.clicked.connect(lambda _c=False: self.start())
+        top.addWidget(self.start_btn)
+        top.addStretch(1)
+        lay.addLayout(top)
+        self.prog = QLabel('')
+        self.prog.setFont(qfont(CFG['heading_size'], True))
+        lay.addWidget(self.prog)
+        row = QHBoxLayout()
+        self.btn = {}
+        for k, key in (('A', 'abx.a'), ('B', 'abx.b'), ('X', 'abx.x')):
+            b = QPushButton(tr(key))
+            b.clicked.connect(lambda _c=False, k=k: self.play_variant(k))
+            row.addWidget(self._edged(b, k))
+            self.btn[k] = b
+        stop = QPushButton(tr('abx.stop'))
+        stop.clicked.connect(lambda _c=False: self.player.stop())
+        row.addWidget(stop)
+        lay.addLayout(row)
+        row2 = QHBoxLayout()
+        self.ans = {}
+        for k, key in (('A', 'abx.is_a'), ('B', 'abx.is_b')):
+            b = QPushButton(tr(key))
+            b.clicked.connect(lambda _c=False, k=k: self.answer(k))
+            row2.addWidget(self._edged(b, 'ans_' + k))
+            self.ans[k] = b
+        lay.addLayout(row2)
+        self.note = QLabel('')
+        self.note.setWordWrap(True)
+        self.note.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Minimum)
+        lay.addWidget(self.note)
+        self.result = QTextEdit()
+        self.result.setReadOnly(True)
+        self.result.setMinimumHeight(fs(140))
+        lay.addWidget(self.result, 1)
+        self._sync()
+
+    def _edged(self, btn, key):
+        """Кнопка в рамке-подсветке (как у кнопки «Играть»): ободок загорается у кнопки, нажатия которой ждёт тест."""
+        fr = QFrame()
+        fr.setObjectName('abxedge')
+        l = QHBoxLayout(fr)
+        l.setContentsMargins(2, 2, 2, 2)
+        l.addWidget(btn)
+        self.edges[key] = fr
+        return fr
+
+    def _glow(self, active):
+        """Порядок пробы: «Оригинал», «Обработанное», «Неизвестно» — потом загораются оба ответа."""
+        want = set()
+        if active:
+            if self.heard_x:
+                want = {'ans_A', 'ans_B'}
+            else:
+                for k in 'ABX':
+                    if k not in self.pressed:
+                        want = {k}
+                        break
+        for k, fr in self.edges.items():
+            fr.setStyleSheet('QFrame#abxedge { background: %s; border-radius: 4px; }' % (core.PLAY_EDGE if k in want else 'transparent'))
+
+    # -- состояние кнопок
+    def _sync(self):
+        s = self.sess
+        active = s is not None and not s.done
+        self._glow(active)
+        for b in self.btn.values():
+            b.setEnabled(active)
+        for b in self.ans.values():
+            b.setEnabled(active and self.heard_x)
+        self.n_cmb.setEnabled(s is None or s.done)
+        if active:
+            self.prog.setText(tr('abx.progress') % (s.index + 1, s.n))
+        elif s is None:
+            self.prog.setText('')
+
+    def start(self):
+        app = self.app
+        self.player.stop()
+        self.sess = None
+        self.result.clear()
+        self.note.setText('')
+        if not app.input:
+            self.note.setText(tr('play.1'))
+            return
+        if not app.fp:
+            self.note.setText(tr('play.2'))
+            return
+        if app.gpanel and not app.gpanel.allow_run():
+            return
+        src = app.prepare_source()
+        full = app.chain_string()
+        if not src:
+            return
+        if not full:
+            self.note.setText(tr('abx.nochain'))
+            return
+        app.player.stop()
+        self.snap = (src, full)
+        self._token += 1
+        self.prog.setText(tr('lvl.measuring'))
+        self.start_btn.setEnabled(False)
+        for b in list(self.btn.values()) + list(self.ans.values()):
+            b.setEnabled(False)
+        self._wait(self._token)
+
+    def _wait(self, token):
+        """Ждём измерения громкости (оно идёт в фоне), затем серия начинается."""
+        if not self.alive or token != self._token:
+            return
+        src, full = self.snap
+        g = self.app.level_gains(src, full)
+        if g is None:
+            QTimer.singleShot(250, lambda: self._wait(token))
+            return
+        ko, kp = self.app._lvl_keys(src, full)
+        self.gains = g
+        self.start_btn.setEnabled(True)
+        self.sess = core.AbxSession(int(self.n_cmb.currentData() or core.ABX_DEFAULT))
+        self.heard_x = False
+        self.pressed = set()
+        ok = self.app._lvl.get(ko) is not None and self.app._lvl.get(kp) is not None
+        self.warn = '' if ok else tr('abx.nolvl')
+        self.note.setText(tr('abx.ready') + ('\n' + self.warn if self.warn else ''))
+        self._sync()
+
+    def play_variant(self, which):
+        s = self.sess
+        if s is None or s.done:
+            return
+        src, full = self.snap
+        if self.app.chain_string() != full:                 # цепочку правили во время серии: честного сравнения уже нет
+            self.player.stop()
+            self.sess = None
+            self.heard_x = False
+            self.note.setText(tr('abx.changed'))
+            self.prog.setText('')
+            self._sync()
+            return
+        self.app.player.stop()
+        self.note.setText(self.warn)                         # подсказка «серия готова» после первого нажатия не нужна
+        self.pressed.add(which)
+        if which == 'X':
+            self.heard_x = True
+            which = s.x()
+        self.player.start(core.abx_play_args(self.app.fp, src, full, which, self.gains))
+        self._sync()
+
+    def answer(self, choice):
+        s = self.sess
+        if s is None or s.done or not self.heard_x:
+            return
+        self.player.stop()
+        s.answer(choice)
+        self.heard_x = False
+        self.pressed = set()
+        if s.done:
+            try:
+                self.finish()
+            except Exception as e:      # noqa: BLE001 — итог не должен пропадать молча: причина попадает в журнал
+                import traceback
+                self.app.log('ABX: %s\n%s' % (e, traceback.format_exc()))
+        self._sync()
+
+    def finish(self):
+        s = self.sess
+        p = s.pvalue()
+        name = {'A': tr('abx.orig'), 'B': tr('abx.proc')}
+        lines = [html.escape(tr('abx.result') % (s.correct(), s.n, ('%.1f' % (p * 100) if p >= 0.1 else '%.2f' % (p * 100)))),
+                 html.escape(tr(core.abx_verdict_key(p))), '']
+        for i, (x, a) in enumerate(zip(s.xs, s.answers)):
+            mark = '<span style="color:%s">✓</span>' % core.INFO_COLOR if x == a else '<span style="color:%s">✗</span>' % core.ERROR_COLOR
+            lines.append(html.escape(tr('abx.reveal') % (i + 1, name[x], name[a], '@@')).replace('@@', mark))
+        self.result.setHtml('<br>'.join(lines))
+        self.prog.setText(tr('abx.finished'))
+
+    def closeEvent(self, e):
+        self.alive = False
+        self._token += 1
+        self.player.stop()
+        if self.app.abx is self:
+            self.app.abx = None
+            self.app.abx_refresh()
+        super().closeEvent(e)
+
+
 # ============================================================================
 #  Главное окно
 # ============================================================================
@@ -1863,8 +2083,15 @@ class MainWindow(QMainWindow):
         self._clip_key = self._clip_path = None
         self._t0 = None          # «момент начала цикла» — для продолжения с того же места
         self._sig = None         # что сейчас играет: (цепочка, источник)
+        self._lvl_sig = None     # для какой цепочки выровнена громкость сейчас играющего звука (None — не выравнивалась)
+        self._lvl = {}           # измеренная громкость (LUFS) оригинала и обработанного звука: ключ -> число или None
+        self._lvl_busy = set()   # измерения, которые идут в фоне: (источник, цепочка)
+        self._lvl_want = None    # (источник, цепочка), по готовности измерения которых нужно (пере)запустить звук
+        self._lvl_resume = False
+        self._lvl_warned = set()
         self._durs = {}
         self.vsig = None         # окно «виртуальный сигнал»
+        self.abx = None          # окно ABX-теста
         # два хранилища пресетов: цепочки (режим «Цепочка») и шаблоны (режим «Шаблон»); активное выбирает кнопка режима
         self.stores = {'chain': core.PresetStore(core.PRESETS_FILE), 'tpl': core.PresetStore(core.TPL_PRESETS_FILE, tpl=True)}
         self._migrate_tbelt()
@@ -2107,13 +2334,27 @@ class MainWindow(QMainWindow):
         self.bypass.toggled.connect(lambda _c: self.on_changed())
         top2.addWidget(self.bypass)
         top2.addSpacing(8)
+        self.lvl = QCheckBox(tr('lvl.match'))          # честное сравнение «было / стало»: громкость обоих вариантов выравнивается
+        self.lvl.setChecked(True)
+        self.lvl.setToolTip(tr('lvl.tip'))
+        self.lvl.toggled.connect(lambda _c: self.on_changed())
+        top2.addWidget(self.lvl)
+        top2.addSpacing(8)
         self.auto = QCheckBox(tr('build_ui.12'))
         self.auto.setChecked(True)
         top2.addWidget(self.auto)
+        for w, key in ((self.bypass, 'build_ui.11'), (self.lvl, 'lvl.match'), (self.auto, 'build_ui.12')):
+            self._fix_width(w, key)          # ширина по самому длинному переводу: при смене языка соседние элементы не сдвигаются
         top2.addSpacing(16)
         top2.addWidget(icon_button('wave', tr('build_ui.13'), self.toggle_vsig, tr('build_ui.14')))
         top2.addSpacing(4)
         top2.addWidget(icon_button('save', tr('build_ui.15'), self.save_result, tr('build_ui.16')))
+        top2.addSpacing(4)
+        self.abx_btn = QPushButton(tr('abx.btn'))
+        self.abx_btn.setToolTip(tr('abx.tip'))
+        self.abx_btn.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+        self.abx_btn.clicked.connect(lambda _c=False: self.toggle_abx())
+        top2.addWidget(self.abx_btn)
         top2.addSpacing(16)
         gs = icon_button('graph_save', tr('gt.save_tip'), lambda: self.gpanel and self.gpanel.save_json(), tr('gt.save'))
         gl = icon_button('graph_load', tr('gt.load_tip'), lambda: self.gpanel and self.gpanel.load_json_file(), tr('gt.load'))
@@ -2358,6 +2599,13 @@ class MainWindow(QMainWindow):
         self.update_output()
 
     @staticmethod
+    def _fix_width(w, key):
+        """Фиксирует ширину флажка/кнопки по самому длинному тексту среди всех языков (ключ key файла переводов)."""
+        fm = w.fontMetrics()
+        longest = max([fm.horizontalAdvance(v) for v in core._TR.get(key, {}).values() if v] + [fm.horizontalAdvance(w.text())])
+        w.setFixedWidth(w.sizeHint().width() - fm.horizontalAdvance(w.text()) + longest + 4)
+
+    @staticmethod
     def _wide(btn):
         btn.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         return btn
@@ -2430,6 +2678,8 @@ class MainWindow(QMainWindow):
                 self.status.setText(payload)
             elif kind == 'mic':
                 self._on_mic(payload)
+            elif kind == 'lvl':
+                self._on_lvl(payload)
         except Exception as e:      # noqa: BLE001 — ошибка одного обработчика не должна останавливать цикл
             import traceback
             self.log(tr('poll.1') % (kind, e, traceback.format_exc()))
@@ -2679,9 +2929,21 @@ class MainWindow(QMainWindow):
             return
         if self.gpanel and not self.gpanel.allow_run():
             return
-        chain = '' if self.bypass.isChecked() else self.chain_string()
-        base = [self.fp, '-hide_banner', '-loglevel', 'error', '-nodisp']
-        tail = (['-af', chain] if chain else []) + ['-i', src]
+        full = self.chain_string()                      # то, как звучит «обработанное»
+        byp = self.bypass.isChecked()
+        chain = '' if byp else full
+        lsig = full if (self.lvl.isChecked() and full) else None
+        gain = 0.0
+        if lsig:                                        # выравнивание громкости: нужны измерения оригинала и обработанного
+            g = self.level_gains(src, full)
+            if g is None:                               # меряем в фоне; звук (пере)запустится, когда измерение будет готово
+                self._lvl_want, self._lvl_resume = (src, full), resume
+                self.status.setText(tr('lvl.measuring'))
+                return
+            gain = g[0] if byp else g[1]
+        af, extra = core.apply_gain(chain, gain)
+        base = [self.fp, '-hide_banner', '-loglevel', 'error', '-nodisp'] + extra
+        tail = (['-af', af] if af else []) + ['-i', src]
         loop_args = base + ['-loop', '0'] + tail
         pos, dur = 0.0, self.duration_of(src)
         if resume and self._t0 and dur and self.player.running():
@@ -2694,18 +2956,69 @@ class MainWindow(QMainWindow):
             self.player.start(loop_args)
         self._t0 = time.time() - pos
         self._sig = (chain, src)
-        self.status.setText(tr('play.3') if not chain else tr('play.4'))
+        self._lvl_sig = lsig
+        txt = tr('play.3') if not chain else tr('play.4')
+        if gain:
+            txt += ' · ' + tr('lvl.gain') % gain
+        self.status.setText(txt)
+
+    # ---- выравнивание громкости «было / стало» ----------------------------------------
+    def _lvl_keys(self, src, full):
+        try:
+            mt = os.path.getmtime(src)
+        except OSError:
+            mt = 0
+        return ('o', src, mt), ('p', src, mt, full)
+
+    def level_gains(self, src, full):
+        """(поправка для оригинала, для обработанного) в дБ, обе ≤ 0; None — измерения ещё нет (запущено в фоне)."""
+        ko, kp = self._lvl_keys(src, full)
+        if ko in self._lvl and kp in self._lvl:
+            lo, lp = self._lvl[ko], self._lvl[kp]
+            if (lo is None or lp is None) and (ko, kp) not in self._lvl_warned:
+                self._lvl_warned.add((ko, kp))
+                self.log(tr('lvl.fail'))
+            return core.level_gain(lo, lp)
+        if (src, full) not in self._lvl_busy:
+            if len(self._lvl) > 400:
+                self._lvl.clear()
+            self._lvl_busy.add((src, full))
+            threading.Thread(target=self._lvl_work, args=(src, full), daemon=True).start()
+        return None
+
+    def _lvl_work(self, src, full):
+        ko, kp = self._lvl_keys(src, full)
+        try:
+            if ko not in self._lvl:
+                self._lvl[ko] = core.measure_lufs(self.ff, src, '', self.tmpdir)
+            if kp not in self._lvl:
+                self._lvl[kp] = core.measure_lufs(self.ff, src, full, self.tmpdir)
+        except BaseException:       # noqa: BLE001 — измерение необязательно: при сбое просто играем без выравнивания
+            self._lvl.setdefault(ko, None)
+            self._lvl.setdefault(kp, None)
+        finally:
+            self._lvl_busy.discard((src, full))
+            self.q.put(('lvl', (src, full)))
+
+    def _on_lvl(self, key):
+        """Измерение готово: если звук ждал именно его (и его не остановили), запускаем с поправкой."""
+        if key == self._lvl_want:
+            self._lvl_want = None
+            self.play(resume=self._lvl_resume)
 
     def stop(self):
+        self._lvl_want = None
         self.player.stop()
         self.status.setText(tr('stop.1'))
 
     def on_changed(self, *_):
         self.update_output()
         if self.auto.isChecked() and self.player.running():
-            chain = '' if self.bypass.isChecked() else self.chain_string()
-            if self._sig and self._sig[0] == chain:
-                return          # звучащая цепочка не изменилась — перезапуск не нужен
+            full = self.chain_string()
+            chain = '' if self.bypass.isChecked() else full
+            lsig = full if (self.lvl.isChecked() and full) else None
+            if self._sig and self._sig[0] == chain and self._lvl_sig == lsig:
+                return          # звучащая цепочка (и цепочка, по которой выровнена громкость) не изменилась — перезапуск не нужен
             self._restart_timer.start(400)
 
     def ff_major(self):
@@ -2800,6 +3113,22 @@ class MainWindow(QMainWindow):
     def _vs_hook(self):
         if self.vsig and self.vsig.alive:
             self.vsig.request()
+
+    def toggle_abx(self):
+        """Кнопка «ABX» вдавлена и подсвечена, пока окно теста открыто; повторное нажатие ничего не делает."""
+        if self.abx and self.abx.alive:
+            return                          # окно уже открыто: повторное нажатие ничего не делает
+        self.abx = AbxWindow(self)
+        self.abx.show()
+        self.abx_refresh()
+
+    def abx_refresh(self):
+        b = getattr(self, 'abx_btn', None)
+        if b is None:
+            return
+        on = bool(self.abx and self.abx.alive)
+        base = self.palette().button().color().name()
+        b.setStyleSheet(button_css(core.BELT_ON_BG if on else base, core.ICON_DARK if on else None, sunken=on))
 
     def toggle_vsig(self):
         if self.vsig and self.vsig.alive:
@@ -3758,7 +4087,7 @@ class MainWindow(QMainWindow):
             return
         state = {'input': self.input if self.input and os.path.isfile(self.input) else '',
                  'start': self.start_edit.text(), 'dur': self.dur_edit.text(), 'chain': self.working_string(),
-                 'wrap': dict(self.wrap), 'wrap_pre': self.wrap_pre_variant}
+                 'wrap': dict(self.wrap), 'wrap_pre': self.wrap_pre_variant, 'lvl': self.lvl.isChecked()}
         if self.models:
             tpl = self.models['tpl']
             state['mode'] = self.mode
@@ -3826,6 +4155,8 @@ class MainWindow(QMainWindow):
             self.update_output()
         self.start_edit.setText(st.get('start', ''))
         self.dur_edit.setText(st.get('dur', ''))
+        if 'lvl' in st:
+            self.lvl.setChecked(bool(st['lvl']))
         if st.get('chain') and self.specs:
             self.imp.setPlainText(st['chain'])
             self.do_import(True)
@@ -3836,7 +4167,7 @@ class MainWindow(QMainWindow):
         self.log(tr('lang.restored'), info=True)
 
     def closeEvent(self, e):
-        for w in (self.vsig, self.fav, self.pwin, self.logwin, self._settings, self._manual, self._ref):
+        for w in (self.vsig, self.abx, self.fav, self.pwin, self.logwin, self._settings, self._manual, self._ref):
             if w is not None and w.alive:
                 w.close()
         self.mic.stop()

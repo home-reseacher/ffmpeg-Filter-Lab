@@ -1942,6 +1942,142 @@ class Player:
 
 
 # ----------------------------------------------------------------------------
+#  Выравнивание громкости для сравнения «было / стало»
+#  Обработанный звук почти всегда кажется «лучше», если он хоть чуть громче; поэтому перед прослушиванием
+#  громкость оригинала и результата цепочки измеряется (EBU R128, LUFS) и более громкий вариант ослабляется.
+#  Усиление не применяется — клиппинга нет. Поправка действует только на прослушивание (в -af и в файл не попадает).
+# ----------------------------------------------------------------------------
+LEVEL_SEC = 30.0            # измеряем не больше первых секунд файла (для длинных файлов — только начало; так правка не ждёт долго)
+LEVEL_MIN_DIFF = 0.05       # разница меньше этого (дБ) — поправка не нужна
+_LUFS_RE = re.compile(r'Integrated loudness:\s*\n\s*I:\s*(-?\d+(?:\.\d+)?|-inf)\s*LUFS')
+
+
+def parse_lufs(text):
+    """Интегральная громкость из итога фильтра ebur128 (последний из найденных итогов); None — не найдена или «-inf»."""
+    found = _LUFS_RE.findall(text or '')
+    if not found or found[-1] == '-inf':
+        return None
+    v = float(found[-1])
+    return None if v <= -69.9 else v         # -70 — это абсолютный порог R128: ниже него звука для измерения нет
+
+
+def measure_lufs(ff, src, chain='', tmpdir=None, seconds=LEVEL_SEC):
+    """Интегральная громкость (LUFS) первых seconds секунд src после chain (пусто — сам src).
+    Цепочку сначала прогоняем в 32-битный float WAV (так подойдёт любая строка -af, в том числе граф шаблона с метками,
+    и ничего не обрезается), затем меряем результат. None — измерить не удалось (ошибка цепочки, тишина)."""
+    import tempfile
+    tmp = None
+    target = src
+    try:
+        if chain:
+            fd, tmp = tempfile.mkstemp(prefix='lvl_', suffix='.wav', dir=tmpdir)
+            os.close(fd)
+            rc, _msg = run([ff, '-y', '-hide_banner', '-loglevel', 'error', '-t', '%g' % seconds, '-i', src, '-vn',
+                            '-af', chain, '-c:a', 'pcm_f32le', tmp], timeout=300)
+            if rc != 0:
+                return None
+            target = tmp
+        rc, out = run([ff, '-hide_banner', '-nostats', '-t', '%g' % seconds, '-i', target, '-vn',
+                       '-af', 'ebur128=framelog=quiet', '-f', 'null', '-'], timeout=300)
+        return parse_lufs(out) if rc == 0 else None
+    finally:
+        if tmp:
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+
+
+def level_gain(lufs_orig, lufs_proc):
+    """Поправки (дБ) для оригинала и обработанного звука: (для_оригинала, для_обработанного), обе ≤ 0.
+    Ослабляется более громкий вариант. Если что-то не измерено (None) — поправок нет."""
+    if lufs_orig is None or lufs_proc is None:
+        return 0.0, 0.0
+    d = lufs_proc - lufs_orig
+    if abs(d) < LEVEL_MIN_DIFF:
+        return 0.0, 0.0
+    return (0.0, -d) if d > 0 else (d, 0.0)
+
+
+def apply_gain(af, gain_db):
+    """Поправка к громкости для ffplay: (строка -af, дополнительные аргументы).
+    Обычная цепочка — точный фильтр volume в конец; граф с метками (режим «Шаблон») дописать нельзя, поэтому там ffplay -volume
+    (целые проценты, только ослабление — как раз наш случай; точность хуже, около 0,1 дБ)."""
+    if not gain_db or gain_db >= 0:
+        return af, []
+    if ';' not in af and '[' not in af:
+        vol = 'volume=%.3fdB' % gain_db
+        return (af + ',' + vol if af else vol), []
+    pct = max(0, min(100, int(round(100.0 * 10.0 ** (gain_db / 20.0)))))
+    return af, ['-volume', str(pct)]
+
+
+# ----------------------------------------------------------------------------
+#  ABX-тест: «слепое» сравнение оригинала (A) и обработанного (B)
+#  Слушатель знает, что такое A и B, а X — один из них, выбранный случайно (системный генератор). Задача — сказать, чем был X.
+#  По итогам серии считается вероятность набрать столько же верных ответов или больше простым угадыванием (p = 0,5 на пробу).
+# ----------------------------------------------------------------------------
+ABX_TRIALS = (8, 10, 12, 16, 20, 30)
+ABX_DEFAULT = 12
+
+
+def abx_pvalue(correct, n):
+    """Вероятность угадать не меньше correct из n проб, если на каждой пробе шанс 50 % (односторонний биномиальный критерий)."""
+    if n <= 0 or correct <= 0:
+        return 1.0
+    correct = min(correct, n)
+    return sum(math.comb(n, k) for k in range(correct, n + 1)) / float(2 ** n)
+
+
+def abx_verdict_key(p):
+    """Ключ перевода с выводом по вероятности случайного угадывания."""
+    return 'abx.v3' if p < 0.01 else 'abx.v2' if p < 0.05 else 'abx.v1' if p < 0.10 else 'abx.v0'
+
+
+class AbxSession:
+    """Серия из n проб. На каждой пробе X — случайно A или B (независимо). Ответ запоминается; итог известен после n ответов."""
+
+    def __init__(self, n, rng=None):
+        import random
+        self.n = max(1, int(n))
+        self.rng = rng or random.SystemRandom()
+        self.xs = [self.rng.choice('AB') for _ in range(self.n)]
+        self.answers = []
+
+    @property
+    def index(self):
+        return len(self.answers)
+
+    @property
+    def done(self):
+        return len(self.answers) >= self.n
+
+    def x(self):
+        """Чем является X на текущей пробе ('A' или 'B'); после конца серии — None."""
+        return None if self.done else self.xs[self.index]
+
+    def answer(self, choice):
+        if self.done or choice not in ('A', 'B'):
+            return False
+        self.answers.append(choice)
+        return True
+
+    def correct(self):
+        return sum(1 for a, x in zip(self.answers, self.xs) if a == x)
+
+    def pvalue(self):
+        return abx_pvalue(self.correct(), len(self.answers))
+
+
+def abx_play_args(fp, src, full, which, gains):
+    """Аргументы ffplay для варианта which ('A' — оригинал, 'B' — обработанное, с цикличным повтором с начала).
+    gains = (поправка оригинала, поправка обработанного) в дБ — выравнивание громкости, как в основном окне."""
+    go, gp = gains or (0.0, 0.0)
+    af, extra = apply_gain(full if which == 'B' else '', gp if which == 'B' else go)
+    return [fp, '-hide_banner', '-loglevel', 'error', '-nodisp'] + extra + ['-loop', '0'] + (['-af', af] if af else []) + ['-i', src]
+
+
+# ----------------------------------------------------------------------------
 #  GUI
 # ----------------------------------------------------------------------------
 class ScrollFrame:
@@ -4184,6 +4320,228 @@ def preset_text(p):
     return '\n'.join(lines)
 
 
+class AbxWindow:
+    """ABX-тест: A — оригинал, B — обработанное, X — одно из них (случайно). Громкость вариантов выровнена. Ответ — «X = A» или «X = B»."""
+
+    def __init__(self, app):
+        self.app = app
+        self.alive = True
+        self.sess = None                 # текущая серия (AbxSession) или None
+        self.snap = None                 # (источник, цепочка) на момент начала серии
+        self.gains = (0.0, 0.0)
+        self.heard_x = False
+        self.pressed = set()             # что уже нажато на текущей пробе (для подсветки следующей кнопки)
+        self.warn = ''
+        self.edges = {}
+        self._token = 0
+        self.player = Player(app.q)
+        self.top = tk.Toplevel(app.root)
+        self.top.title(tr('abx.title'))
+        self.top.geometry('%dx%d' % (fs(520), fs(420)))
+        self.top.minsize(fs(400), fs(300))
+        self.top.protocol('WM_DELETE_WINDOW', self.close)
+        self.top.bind('<Escape>', lambda _e: self.close())
+        body = ttk.Frame(self.top, padding=8)
+        body.pack(fill='both', expand=True)
+        hint = ttk.Label(body, text=tr('abx.hint'), wraplength=fs(480), justify='left')
+        hint.pack(anchor='w')
+        top = ttk.Frame(body)
+        top.pack(fill='x', pady=6)
+        ttk.Label(top, text=tr('abx.trials')).pack(side='left')
+        self.n_var = tk.StringVar(value=str(ABX_DEFAULT))
+        self.n_cmb = ttk.Combobox(top, textvariable=self.n_var, values=[str(n) for n in ABX_TRIALS], state='readonly', width=4)
+        self.n_cmb.pack(side='left', padx=(4, 8))
+        self.start_btn = ttk.Button(top, text=tr('abx.start'), command=self.start)
+        self.start_btn.pack(side='left')
+        self.prog = ttk.Label(body, text='', font=ui_font(CFG['heading_size'], bold=True))
+        self.prog.pack(anchor='w', pady=(2, 4))
+        row = ttk.Frame(body)
+        row.pack(fill='x')
+        self.btn = {}
+        for k, key in (('A', 'abx.a'), ('B', 'abx.b'), ('X', 'abx.x')):
+            b = self._edged(row, k, lambda par, k=k, key=key: ttk.Button(par, text=tr(key), command=lambda: self.play_variant(k)))
+            self.btn[k] = b
+        ttk.Button(row, text=tr('abx.stop'), command=self.player.stop).pack(side='left')
+        row2 = ttk.Frame(body)
+        row2.pack(fill='x', pady=6)
+        self.ans = {}
+        for k, key in (('A', 'abx.is_a'), ('B', 'abx.is_b')):
+            b = self._edged(row2, 'ans_' + k, lambda par, k=k, key=key: ttk.Button(par, text=tr(key), command=lambda: self.answer(k)))
+            self.ans[k] = b
+        self.note = ttk.Label(body, text='', wraplength=fs(480), justify='left')
+        self.note.pack(anchor='w')
+        tb = ttk.Frame(body)
+        tb.pack(fill='both', expand=True, pady=(6, 0))
+        self.result = tk.Text(tb, wrap='word', state='disabled', width=20, height=6)
+        self.result.tag_configure('ok', foreground=INFO_COLOR)
+        self.result.tag_configure('err', foreground=ERROR_COLOR)
+        sb = ttk.Scrollbar(tb, orient='vertical', command=self.result.yview)
+        self.result.configure(yscrollcommand=sb.set)
+        sb.pack(side='right', fill='y')
+        self.result.pack(side='left', fill='both', expand=True)
+        self._sync()
+
+    def _edged(self, parent, key, make):
+        """Кнопка в рамке-подсветке (как у кнопки «Играть»): ободок загорается у кнопки, нажатия которой ждёт тест."""
+        fr = tk.Frame(parent, background=self.app._edge_off, padx=2, pady=2)
+        fr.pack(side='left', padx=(0, 2))
+        b = make(fr)
+        b.pack()
+        self.edges[key] = fr
+        return b
+
+    def _glow(self, active):
+        """Порядок пробы: «Оригинал», «Обработанное», «Неизвестно» — потом загораются оба ответа."""
+        want = set()
+        if active:
+            if self.heard_x:
+                want = {'ans_A', 'ans_B'}
+            else:
+                for k in 'ABX':
+                    if k not in self.pressed:
+                        want = {k}
+                        break
+        for k, fr in self.edges.items():
+            fr.configure(background=PLAY_EDGE if k in want else self.app._edge_off)
+
+    def _set_result(self, lines):
+        """lines — список строк; строка — текст или список пар (текст, тег) (теги ok / err задают цвет)."""
+        self.result.configure(state='normal')
+        self.result.delete('1.0', 'end')
+        for ln in lines:
+            for text, tag in ([(ln, None)] if isinstance(ln, str) else ln):
+                self.result.insert('end', text, tag or ())
+            self.result.insert('end', '\n')
+        self.result.configure(state='disabled')
+
+    def _sync(self):
+        s = self.sess
+        active = s is not None and not s.done
+        self._glow(active)
+        for b in self.btn.values():
+            b.configure(state='normal' if active else 'disabled')
+        for b in self.ans.values():
+            b.configure(state='normal' if (active and self.heard_x) else 'disabled')
+        self.n_cmb.configure(state='readonly' if (s is None or s.done) else 'disabled')
+        if active:
+            self.prog.configure(text=tr('abx.progress') % (s.index + 1, s.n))
+        elif s is None:
+            self.prog.configure(text='')
+
+    def start(self):
+        app = self.app
+        self.player.stop()
+        self.sess = None
+        self._set_result([])
+        self.note.configure(text='')
+        if not app.input:
+            self.note.configure(text=tr('play.1'))
+            return
+        if not app.fp:
+            self.note.configure(text=tr('play.2'))
+            return
+        if app.gpanel and not app.gpanel.allow_run():
+            return
+        src = app.prepare_source()
+        full = app.chain_string()
+        if not src:
+            return
+        if not full:
+            self.note.configure(text=tr('abx.nochain'))
+            return
+        app.player.stop()
+        self.snap = (src, full)
+        self._token += 1
+        self.prog.configure(text=tr('lvl.measuring'))
+        self.start_btn.configure(state='disabled')
+        for b in list(self.btn.values()) + list(self.ans.values()):
+            b.configure(state='disabled')
+        self._wait(self._token)
+
+    def _wait(self, token):
+        """Ждём измерения громкости (оно идёт в фоне), затем серия начинается."""
+        if not self.alive or token != self._token:
+            return
+        src, full = self.snap
+        g = self.app.level_gains(src, full)
+        if g is None:
+            self.top.after(250, lambda: self._wait(token))
+            return
+        ko, kp = self.app._lvl_keys(src, full)
+        self.gains = g
+        self.start_btn.configure(state='normal')
+        try:
+            n = int(self.n_var.get())
+        except ValueError:
+            n = ABX_DEFAULT
+        self.sess = AbxSession(n)
+        self.heard_x = False
+        self.pressed = set()
+        ok = self.app._lvl.get(ko) is not None and self.app._lvl.get(kp) is not None
+        self.warn = '' if ok else tr('abx.nolvl')
+        self.note.configure(text=tr('abx.ready') + ('\n' + self.warn if self.warn else ''))
+        self._sync()
+
+    def play_variant(self, which):
+        s = self.sess
+        if s is None or s.done:
+            return
+        src, full = self.snap
+        if self.app.chain_string() != full:                 # цепочку правили во время серии: честного сравнения уже нет
+            self.player.stop()
+            self.sess = None
+            self.heard_x = False
+            self.note.configure(text=tr('abx.changed'))
+            self.prog.configure(text='')
+            self._sync()
+            return
+        self.app.player.stop()
+        self.note.configure(text=self.warn)                  # подсказка «серия готова» после первого нажатия не нужна
+        self.pressed.add(which)
+        if which == 'X':
+            self.heard_x = True
+            which = s.x()
+        self.player.start(abx_play_args(self.app.fp, src, full, which, self.gains))
+        self._sync()
+
+    def answer(self, choice):
+        s = self.sess
+        if s is None or s.done or not self.heard_x:
+            return
+        self.player.stop()
+        s.answer(choice)
+        self.heard_x = False
+        self.pressed = set()
+        if s.done:
+            try:
+                self.finish()
+            except Exception as e:      # noqa: BLE001 — итог не должен пропадать молча: причина попадает в журнал
+                import traceback
+                self.app.log('ABX: %s\n%s' % (e, traceback.format_exc()))
+        self._sync()
+
+    def finish(self):
+        s = self.sess
+        p = s.pvalue()
+        name = {'A': tr('abx.orig'), 'B': tr('abx.proc')}
+        lines = [tr('abx.result') % (s.correct(), s.n, ('%.1f' % (p * 100) if p >= 0.1 else '%.2f' % (p * 100))),
+                 tr(abx_verdict_key(p)), '']
+        for i, (x, a) in enumerate(zip(s.xs, s.answers)):
+            head, _sep, tail = (tr('abx.reveal') % (i + 1, name[x], name[a], '@@')).partition('@@')
+            lines.append([(head, None), ('✓', 'ok') if x == a else ('✗', 'err'), (tail, None)])
+        self._set_result(lines)
+        self.prog.configure(text=tr('abx.finished'))
+
+    def close(self):
+        self.alive = False
+        self._token += 1
+        self.player.stop()
+        if self.app.abx is self:
+            self.app.abx = None
+            self.app.abx_refresh()
+        self.top.destroy()
+
+
 class LogWindow:
     """Окно журнала: прокручиваемый список сообщений, «Сохранить в файл», «Очистить». Новые сообщения появляются сразу."""
 
@@ -4624,8 +4982,15 @@ class App:
         self._restart_id = None
         self._t0 = None          # «момент начала цикла» — для продолжения с того же места
         self._sig = None         # что сейчас играет: (цепочка, оригинал?, источник)
+        self._lvl_sig = None     # для какой цепочки выровнена громкость сейчас играющего звука (None — не выравнивалась)
+        self._lvl = {}           # измеренная громкость (LUFS) оригинала и обработанного звука: ключ -> число или None
+        self._lvl_busy = set()   # измерения, которые идут в фоне: (источник, цепочка)
+        self._lvl_want = None    # (источник, цепочка), по готовности измерения которых нужно (пере)запустить звук
+        self._lvl_resume = False
+        self._lvl_warned = set()
         self._durs = {}
         self.vsig = None         # окно «виртуальный сигнал»
+        self.abx = None          # окно ABX-теста
         self._restore = None     # состояние, оставленное перед перезапуском (смена языка/настроек)
         p = os.environ.pop('FFMPEG_LAB_RESTORE', None)
         if p and os.path.isfile(p):
@@ -4836,13 +5201,24 @@ class App:
         top2 = ttk.Frame(head, padding=(6, 4, 6, 6))         # вторая строка: режимы и окна (в одну строку не помещались)
         top2.pack(fill='x')
         self.bypass = tk.BooleanVar(value=False)
-        ttk.Checkbutton(top2, text=tr('build_ui.11'), variable=self.bypass,
-                        command=self.on_changed).pack(side='left', padx=(0, 4))
+        bc = ttk.Checkbutton(top2, text=tr('build_ui.11'), variable=self.bypass, command=self.on_changed)
+        bc.pack(side='left', padx=(0, 4))
+        self.lvl = tk.BooleanVar(value=True)           # честное сравнение «было / стало»: громкость обоих вариантов выравнивается
+        lc = ttk.Checkbutton(top2, text=tr('lvl.match'), variable=self.lvl, command=self.on_changed)
+        lc.pack(side='left', padx=(8, 4))
+        lc.tooltip = Tooltip(lc, tr('lvl.tip'))
         self.auto = tk.BooleanVar(value=True)
-        ttk.Checkbutton(top2, text=tr('build_ui.12'), variable=self.auto).pack(side='left', padx=(8, 0))
+        ac = ttk.Checkbutton(top2, text=tr('build_ui.12'), variable=self.auto)
+        ac.pack(side='left', padx=(8, 0))
+        for w, key in ((bc, 'build_ui.11'), (lc, 'lvl.match'), (ac, 'build_ui.12')):
+            self._fix_width(w, key)          # ширина по самому длинному переводу: при смене языка соседние элементы не сдвигаются
         icon_button(top2, 'wave', tr('build_ui.13'), self.toggle_vsig, tr('build_ui.14')).pack(side='left', padx=(16, 4))
         icon_button(top2, 'save', tr('build_ui.15'), self.save_result,
                     tr('build_ui.16')).pack(side='left', padx=4)
+        self.abx_btn = tk.Button(top2, text=tr('abx.btn'), command=self.toggle_abx)
+        self.abx_btn.pack(side='left', padx=4)
+        self.abx_btn.tooltip = Tooltip(self.abx_btn, tr('abx.tip'))
+        self._abx_bg, self._abx_fg = self.abx_btn.cget('background'), self.abx_btn.cget('foreground')
         gs = icon_button(top2, 'graph_save', tr('gt.save_tip'), lambda: self.gpanel and self.gpanel.save_json(), tr('gt.save'))
         gs.pack(side='left', padx=(16, 0))
         gl = icon_button(top2, 'graph_load', tr('gt.load_tip'), lambda: self.gpanel and self.gpanel.load_json_file(), tr('gt.load'))
@@ -5102,6 +5478,8 @@ class App:
                         self.status.set(payload)
                     elif kind == 'mic':
                         self._on_mic(payload)
+                    elif kind == 'lvl':
+                        self._on_lvl(payload)
                 except Exception as e:      # noqa: BLE001 — ошибка одного обработчика не должна останавливать цикл
                     import traceback
                     try:
@@ -5335,9 +5713,21 @@ class App:
             return
         if self.gpanel and not self.gpanel.allow_run():
             return
-        chain = '' if self.bypass.get() else self.chain_string()
-        base = [self.fp, '-hide_banner', '-loglevel', 'error', '-nodisp']
-        tail = (['-af', chain] if chain else []) + ['-i', src]
+        full = self.chain_string()                      # то, как звучит «обработанное»
+        byp = self.bypass.get()
+        chain = '' if byp else full
+        lsig = full if (self.lvl.get() and full) else None
+        gain = 0.0
+        if lsig:                                        # выравнивание громкости: нужны измерения оригинала и обработанного
+            g = self.level_gains(src, full)
+            if g is None:                               # меряем в фоне; звук (пере)запустится, когда измерение будет готово
+                self._lvl_want, self._lvl_resume = (src, full), resume
+                self.status.set(tr('lvl.measuring'))
+                return
+            gain = g[0] if byp else g[1]
+        af, extra = apply_gain(chain, gain)
+        base = [self.fp, '-hide_banner', '-loglevel', 'error', '-nodisp'] + extra
+        tail = (['-af', af] if af else []) + ['-i', src]
         loop_args = base + ['-loop', '0'] + tail
         pos, dur = 0.0, self.duration_of(src)
         if resume and self._t0 and dur and self.player.running():
@@ -5350,7 +5740,55 @@ class App:
             self.player.start(loop_args)
         self._t0 = time.time() - pos
         self._sig = (chain, src)
-        self.status.set(tr('play.3') if not chain else tr('play.4'))
+        self._lvl_sig = lsig
+        txt = tr('play.3') if not chain else tr('play.4')
+        if gain:
+            txt += ' · ' + tr('lvl.gain') % gain
+        self.status.set(txt)
+
+    # ---- выравнивание громкости «было / стало» ----------------------------------------
+    def _lvl_keys(self, src, full):
+        try:
+            mt = os.path.getmtime(src)
+        except OSError:
+            mt = 0
+        return ('o', src, mt), ('p', src, mt, full)
+
+    def level_gains(self, src, full):
+        """(поправка для оригинала, для обработанного) в дБ, обе ≤ 0; None — измерения ещё нет (запущено в фоне)."""
+        ko, kp = self._lvl_keys(src, full)
+        if ko in self._lvl and kp in self._lvl:
+            lo, lp = self._lvl[ko], self._lvl[kp]
+            if (lo is None or lp is None) and (ko, kp) not in self._lvl_warned:
+                self._lvl_warned.add((ko, kp))
+                self.log(tr('lvl.fail'))
+            return level_gain(lo, lp)
+        if (src, full) not in self._lvl_busy:
+            if len(self._lvl) > 400:
+                self._lvl.clear()
+            self._lvl_busy.add((src, full))
+            threading.Thread(target=self._lvl_work, args=(src, full), daemon=True).start()
+        return None
+
+    def _lvl_work(self, src, full):
+        ko, kp = self._lvl_keys(src, full)
+        try:
+            if ko not in self._lvl:
+                self._lvl[ko] = measure_lufs(self.ff, src, '', self.tmpdir)
+            if kp not in self._lvl:
+                self._lvl[kp] = measure_lufs(self.ff, src, full, self.tmpdir)
+        except BaseException:       # noqa: BLE001 — измерение необязательно: при сбое просто играем без выравнивания
+            self._lvl.setdefault(ko, None)
+            self._lvl.setdefault(kp, None)
+        finally:
+            self._lvl_busy.discard((src, full))
+            self.q.put(('lvl', (src, full)))
+
+    def _on_lvl(self, key):
+        """Измерение готово: если звук ждал именно его (и его не остановили), запускаем с поправкой."""
+        if key == self._lvl_want:
+            self._lvl_want = None
+            self.play(resume=self._lvl_resume)
 
     def _play_glow(self):
         try:
@@ -5360,15 +5798,18 @@ class App:
             pass                                    # окно закрыто
 
     def stop(self):
+        self._lvl_want = None
         self.player.stop()
         self.status.set(tr('stop.1'))
 
     def on_changed(self, *_):
         self.update_output()
         if self.auto.get() and self.player.running():
-            chain = '' if self.bypass.get() else self.chain_string()
-            if self._sig and self._sig[0] == chain:
-                return          # звучащая цепочка не изменилась — перезапуск не нужен
+            full = self.chain_string()
+            chain = '' if self.bypass.get() else full
+            lsig = full if (self.lvl.get() and full) else None
+            if self._sig and self._sig[0] == chain and self._lvl_sig == lsig:
+                return          # звучащая цепочка (и цепочка, по которой выровнена громкость) не изменилась — перезапуск не нужен
             if self._restart_id:
                 self.root.after_cancel(self._restart_id)
             self._restart_id = self.root.after(400, lambda: self.play(resume=True))
@@ -5466,6 +5907,28 @@ class App:
     def _vs_hook(self):
         if self.vsig and self.vsig.alive:
             self.vsig.request()
+
+    @staticmethod
+    def _fix_width(w, key):
+        """Ширина флажка (в символах) по самому длинному тексту среди всех языков (ключ key файла переводов)."""
+        f = tkfont.nametofont('TkDefaultFont')
+        longest = max([f.measure(v) for v in _TR.get(key, {}).values() if v] + [f.measure(w.cget('text'))])
+        w.configure(width=int(math.ceil(longest / float(max(1, f.measure('0'))))) + 3)
+
+    def toggle_abx(self):
+        """Кнопка «ABX» вдавлена и подсвечена, пока окно теста открыто; повторное нажатие ничего не делает."""
+        if self.abx and self.abx.alive:
+            return                          # окно уже открыто: повторное нажатие ничего не делает
+        self.abx = AbxWindow(self)
+        self.abx_refresh()
+
+    def abx_refresh(self):
+        b = getattr(self, 'abx_btn', None)
+        if b is None:
+            return
+        on = bool(self.abx and self.abx.alive)
+        b.configure(relief='sunken' if on else 'raised', background=BELT_ON_BG if on else self._abx_bg,
+                    foreground='#000000' if on else self._abx_fg)
 
     def toggle_vsig(self):
         if self.vsig and self.vsig.alive:
@@ -6304,7 +6767,8 @@ class App:
         self.status.set(tr('lang.restart'))
         self.root.update_idletasks()
         state = {'input': self.input if self.input and os.path.isfile(self.input) else '',
-                 'start': self.start_var.get(), 'dur': self.dur_var.get(), 'chain': self.working_string()}
+                 'start': self.start_var.get(), 'dur': self.dur_var.get(), 'chain': self.working_string(),
+                 'lvl': bool(self.lvl.get())}
         if self.models:
             tpl = self.models['tpl']
             state['mode'] = self.mode
@@ -6325,6 +6789,8 @@ class App:
             self.set_input(inp)
         self.start_var.set(st.get('start', ''))
         self.dur_var.set(st.get('dur', ''))
+        if 'lvl' in st:
+            self.lvl.set(bool(st['lvl']))
         if st.get('chain') and self.specs:
             self.imp.delete('1.0', 'end')
             self.imp.insert('1.0', st['chain'])
@@ -6338,6 +6804,8 @@ class App:
     def on_close(self):
         if self.vsig and self.vsig.alive:
             self.vsig.close()
+        if self.abx and self.abx.alive:
+            self.abx.close()
         self.mic.stop()
         self.player.stop()
         shutil.rmtree(self.tmpdir, ignore_errors=True)
@@ -6407,7 +6875,7 @@ def lang_check(path=None):
         used = set(re.findall(r"\btr\('([^']+)'\)", src))
     except OSError:
         used = set()
-    used |= {'set.' + k for k in DEFAULT_SETTINGS if k not in ('language', 'heat_scheme', 'heat_brightness', 'heat_haze', 'mic_source')} | set(LV2_UNITS.values()) | {m[1] for m in VS_MODES} | {g for g, _f in SETTINGS_FIELDS} | {'noise.' + c for c in NOISE_COLORS} | {'vsw.heat_' + k for k in HEAT_ORDER} | {k for k in _TR if k.startswith(('manual.', 'pre.', 'vs2.', 'ref.', 'ms.', 'wrap.', 'gt.', 'mic.', 'ed.', 'pack.', 'prs.'))}
+    used |= {'set.' + k for k in DEFAULT_SETTINGS if k not in ('language', 'heat_scheme', 'heat_brightness', 'heat_haze', 'mic_source')} | set(LV2_UNITS.values()) | {m[1] for m in VS_MODES} | {g for g, _f in SETTINGS_FIELDS} | {'noise.' + c for c in NOISE_COLORS} | {'vsw.heat_' + k for k in HEAT_ORDER} | {k for k in _TR if k.startswith(('manual.', 'pre.', 'vs2.', 'ref.', 'ms.', 'wrap.', 'gt.', 'mic.', 'ed.', 'pack.', 'prs.', 'lvl.', 'abx.'))}
     for key in sorted(used - set(_TR)):
         print(tr('langcheck.unknown') % key)
         bad += 1
